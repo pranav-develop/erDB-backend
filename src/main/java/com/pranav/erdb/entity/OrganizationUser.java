@@ -9,8 +9,9 @@ import org.hibernate.annotations.ColumnDefault;
 public class OrganizationUser extends BaseEntity {
 
     @Column(nullable = false)
-    @ColumnDefault("USER")
-    private UserRole role;
+    @ColumnDefault("'USER'")
+    @Enumerated(EnumType.STRING)
+    private UserRole role = UserRole.USER;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Organization organization;

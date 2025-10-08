@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import java.util.List;
 
 @Entity
+@Table(name = "users")
 public class User extends BaseEntity {
     @Column
     private String name;
@@ -22,8 +23,7 @@ public class User extends BaseEntity {
     @OneToMany(mappedBy = "user")
     private List<OrganizationUser> organizationUsers;
 
-    @OneToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "user_password", referencedColumnName = "id")
+    @OneToOne(mappedBy = "user")
     private UserPassword userPassword;
 
 }
