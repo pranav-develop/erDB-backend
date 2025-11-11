@@ -2,10 +2,16 @@ package com.pranav.erdb.entity;
 
 import com.pranav.erdb.entity.common.BaseEntity;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.NoArgsConstructor;
 
 import java.util.List;
 
 @Entity
+@Builder(toBuilder = true)
+@NoArgsConstructor
+@AllArgsConstructor
 @Table(name = "users")
 public class User extends BaseEntity {
     @Column
@@ -23,7 +29,7 @@ public class User extends BaseEntity {
     @OneToMany(mappedBy = "user")
     private List<OrganizationUser> organizationUsers;
 
-    @OneToOne(mappedBy = "user")
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL)
     private UserPassword userPassword;
 
 }
