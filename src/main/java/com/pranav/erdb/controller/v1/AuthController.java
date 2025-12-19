@@ -11,6 +11,7 @@
 package com.pranav.erdb.controller.v1;
 
 import com.pranav.erdb.controller.ControllerRoutes;
+import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
 import com.pranav.erdb.dto.response.APIResponse;
 import com.pranav.erdb.errors.ValidationException;
@@ -29,9 +30,12 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<APIResponse<Void>> signupUserPassword(@RequestBody EmailPasswordSignUpDTO emailPasswordSignUpDTO) throws ValidationException {
-        System.out.println("signupUserPassword");
         authService.signUpEmailPassword(emailPasswordSignUpDTO);
         return new ResponseEntity<>(APIResponse.build(null, false, "Signup Successful"),HttpStatus.CREATED);
+    }
+
+    public ResponseEntity<APIResponse<Void>> loginUserPassword(@RequestBody EmailPasswordLoginDTO emailPasswordSignUpDTO) throws ValidationException {
+        authService.loginEmailPassword(emailPasswordSignUpDTO);
     }
 
 }

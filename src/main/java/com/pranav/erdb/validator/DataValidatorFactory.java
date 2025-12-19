@@ -10,6 +10,7 @@
 
 package com.pranav.erdb.validator;
 
+import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
 import com.pranav.erdb.validator.auth.UserEmailPasswordDataValidator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,9 @@ public class DataValidatorFactory {
     public <T> Validator getDataValidator(T validator) {
         if (validator.equals(EmailPasswordSignUpDTO.class)) {
             return userEmailPasswordDataValidator;
+        }
+        if (validator.equals(EmailPasswordLoginDTO.class)) {
+            return  userEmailPasswordDataValidator;
         }
         return null;
     }

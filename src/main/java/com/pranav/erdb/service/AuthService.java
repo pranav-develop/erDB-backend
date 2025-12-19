@@ -10,12 +10,12 @@
 
 package com.pranav.erdb.service;
 
+import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
 import com.pranav.erdb.dto.auth.ValidationResponse;
 import com.pranav.erdb.entity.User;
 import com.pranav.erdb.entity.UserPassword;
 import com.pranav.erdb.errors.ValidationException;
-import com.pranav.erdb.repositories.UserRepository;
 import com.pranav.erdb.utils.GeneralUtils;
 import com.pranav.erdb.validator.DataValidatorFactory;
 import com.pranav.erdb.validator.Validator;
@@ -60,5 +60,9 @@ public class AuthService {
                 .build();
 
         userService.createUser(user);
+    }
+
+    public void loginEmailPassword(EmailPasswordLoginDTO emailPasswordLoginDTO) throws ValidationException {
+        Validator validator = dataValidatorFactory.getDataValidator(EmailPasswordLoginDTO.class);
     }
 }
