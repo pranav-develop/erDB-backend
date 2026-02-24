@@ -13,5 +13,6 @@ package com.pranav.erdb.validator;
 import com.pranav.erdb.dto.auth.ValidationResponse;
 
 public interface DataValidator<T> {
-    public ValidationResponse validate(T data);
+    ValidationResponse validate(T data);
+    Class<T> getSupportedClass();
 }

@@ -13,7 +13,6 @@ package com.pranav.erdb.validator.auth;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
 import com.pranav.erdb.dto.auth.ValidationResponse;
 import com.pranav.erdb.utils.GeneralUtils;
-import com.pranav.erdb.validator.DataValidator;
 import com.pranav.erdb.validator.Validator;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +20,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Component
-public class UserEmailPasswordDataValidator extends Validator<EmailPasswordSignUpDTO> {
+public class UserEmailPasswordSignupDataValidator extends Validator<EmailPasswordSignUpDTO> {
+
+    @Override
+    public Class<EmailPasswordSignUpDTO> getSupportedClass() {
+        return EmailPasswordSignUpDTO.class;
+    }
 
     @Override
     public ValidationResponse validate(EmailPasswordSignUpDTO data) {

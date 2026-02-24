@@ -10,17 +10,49 @@
 
 package com.pranav.erdb.utils;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.Collection;
+import java.util.Map;
 import java.util.regex.Pattern;
 
+@Slf4j
 public class GeneralUtils {
 
-    public static boolean isEmpty(String s) {
-        return s == null || s.trim().length() == 0;
+    private static final ObjectMapper objectMapper = new ObjectMapper();
+
+    public static boolean isEmpty(Long value) {
+        return value == null || value == 0L;
     }
 
-    public static boolean isEmpty(Collection<?> list) {
-        return list == null || list.isEmpty();
+    public static<T> boolean isEmpty(T value) {
+        return value == null;
+    }
+
+    public static boolean isEmpty(BigDecimal value) {
+        return value == null || value.compareTo(BigDecimal.ZERO) == 0;
+    }
+
+    public static boolean isEmpty(Timestamp timestamp) {
+        return timestamp == null || timestamp.getTime() == 0;
+    }
+
+    public static boolean isEmpty(Integer value) {
+        return value == null || value == 0;
+    }
+
+    public static boolean isEmpty(String value) {
+        return value == null || value.isEmpty();
+    }
+
+    public static boolean isEmpty(Collection<?> c) {
+        return c == null || c.isEmpty();
     }
 
     public static boolean isEmailValid(String email) {
@@ -45,5 +77,34 @@ public class GeneralUtils {
             return "Password should contain at least on Uppercase character";
         }
         return null;
+    }
+
+    public static String convertToJson(Object value) throws JsonProcessingException {
+        return objectMapper.writeValueAsString(value);
+    }
+
+    public static<T> T convertToObject(String str, Class<T> clazz) {
+        try {
+            return objectMapper.readValue(str, clazz);
+        } catch (IOException e) {
+            log.error("Error converting string to object", e);
+            return null;
+        }
+    }
+
+    public static Map<String, Object> convertJsonToMap(String json) throws JsonProcessingException {
+        if (json == null || json.isEmpty()) {
+            return Map.of();
+        }
+        return objectMapper.readValue(json,
+                new TypeReference<Map<String, Object>>() {});
+    }
+
+    public static Map<String, String> convertJsonToStringMap(String json) throws JsonProcessingException {
+        if (json == null || json.isEmpty()) {
+            return Map.of();
+        }
+        return objectMapper.readValue(json,
+                new TypeReference<Map<String, String>>() {});
     }
 }

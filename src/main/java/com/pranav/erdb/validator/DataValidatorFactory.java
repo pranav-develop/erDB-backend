@@ -10,26 +10,32 @@
 
 package com.pranav.erdb.validator;
 
-import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
-import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
-import com.pranav.erdb.validator.auth.UserEmailPasswordDataValidator;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Component
 public class DataValidatorFactory {
 
-    @Autowired
-    private UserEmailPasswordDataValidator userEmailPasswordDataValidator;
+    private final List<Validator<?>> validators;
+    private final Map<Class<?>, Validator<?>> validatorMap = new HashMap<>();
 
+    public DataValidatorFactory(List<Validator<?>> validators) {
+        this.validators = validators;
+    }
 
-    public <T> Validator getDataValidator(T validator) {
-        if (validator.equals(EmailPasswordSignUpDTO.class)) {
-            return userEmailPasswordDataValidator;
+    @PostConstruct
+    public void init() {
+        for (Validator<?> validator : validators) {
+            validatorMap.put(validator.getSupportedClass(), validator);
         }
-        if (validator.equals(EmailPasswordLoginDTO.class)) {
-            return  userEmailPasswordDataValidator;
-        }
-        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> Validator<T> getDataValidator(Class<T> clazz) {
+        return (Validator<T>) validatorMap.get(clazz);
     }
 }

@@ -15,6 +15,6 @@ public class ControllerRoutes {
 
     public static final String V1_ROUTE = BASE_API_ROUTE + "/v1";
 
-    public static final String PUBLIC_ROUTE = V1_ROUTE + "/public";
+    public static final String PUBLIC_ROUTE_V1 = V1_ROUTE + "/public";
 
 }

@@ -13,16 +13,21 @@ package com.pranav.erdb.controller.v1;
 import com.pranav.erdb.controller.ControllerRoutes;
 import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
+import com.pranav.erdb.dto.auth.JwtTokenPair;
 import com.pranav.erdb.dto.response.APIResponse;
 import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
+
 @RestController
-@RequestMapping(ControllerRoutes.PUBLIC_ROUTE + "/auth")
+@RequestMapping(ControllerRoutes.PUBLIC_ROUTE_V1 + "/auth")
 public class AuthController {
 
     @Autowired
@@ -34,8 +39,32 @@ public class AuthController {
         return new ResponseEntity<>(APIResponse.build(null, false, "Signup Successful"),HttpStatus.CREATED);
     }
 
+    @PostMapping("/login")
     public ResponseEntity<APIResponse<Void>> loginUserPassword(@RequestBody EmailPasswordLoginDTO emailPasswordSignUpDTO) throws ValidationException {
-        authService.loginEmailPassword(emailPasswordSignUpDTO);
+        JwtTokenPair tokenPair = authService.loginEmailPassword(emailPasswordSignUpDTO);
+        //Setting cookie in response header
+        ResponseCookie cookie = ResponseCookie.from("refreshToken", tokenPair.getRefreshToken())
+                .maxAge(Duration.ofDays(30))
+                .secure(true)
+                .httpOnly(true)
+                .path("/")
+                .sameSite("Strict")
+                .build();
+        return ResponseEntity.status(HttpStatus.OK).header(HttpHeaders.SET_COOKIE, cookie.toString()).header("accessToken", tokenPair.getAccessToken()).header("Access-Control-Expose-Headers", "accessToken").body(APIResponse.build(null, false, "Login Successful"));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<APIResponse<Void>> logout() {
+        ResponseCookie refreshCookie = ResponseCookie.from("refreshToken", "")
+                .maxAge(0)
+                .secure(true)
+                .httpOnly(true)
+                .path("/")
+                .sameSite("Strict")
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .body(APIResponse.build(null, false, "Logout Successful"));
     }
 
 }

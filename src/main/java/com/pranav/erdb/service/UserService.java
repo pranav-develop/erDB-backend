@@ -22,7 +22,6 @@ public class UserService {
     private UserRepository userRepository;
 
     public User createUser(User user) {
-        userRepository.save(user);
-        return null;
+        return userRepository.save(user);
     }
 }

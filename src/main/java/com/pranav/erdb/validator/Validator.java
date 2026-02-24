@@ -10,7 +10,5 @@
 
 package com.pranav.erdb.validator;
 
-import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
-
 public abstract class Validator<T> implements DataValidator<T>{
 }
