@@ -10,6 +10,7 @@
 
 package com.pranav.erdb.controller.v1;
 
+import com.pranav.erdb.configs.TokenConfig;
 import com.pranav.erdb.controller.ControllerRoutes;
 import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
@@ -19,6 +20,7 @@ import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.service.AuthService;
 import com.pranav.erdb.utils.Constants;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -34,6 +36,12 @@ public class AuthController {
     @Autowired
     AuthService authService;
 
+    @Autowired
+    TokenConfig tokenConfig;
+
+    @Value("${app.cookie.secure:true}")
+    private boolean secureCookie;
+
     @PostMapping("/signup")
     public ResponseEntity<APIResponse<Void>> signupUserPassword(@RequestBody EmailPasswordSignUpDTO emailPasswordSignUpDTO) throws ValidationException {
         authService.signUpEmailPassword(emailPasswordSignUpDTO);
@@ -44,13 +52,7 @@ public class AuthController {
     public ResponseEntity<APIResponse<Void>> loginUserPassword(@RequestBody EmailPasswordLoginDTO emailPasswordSignUpDTO) throws ValidationException {
         JwtTokenPair tokenPair = authService.loginEmailPassword(emailPasswordSignUpDTO);
         //Setting cookie in response header
-        ResponseCookie cookie = ResponseCookie.from(Constants.REFRESH_TOKEN_HEADER, tokenPair.getRefreshToken())
-                .maxAge(Duration.ofDays(30))
-                .secure(true)
-                .httpOnly(true)
-                .path("/")
-                .sameSite("Strict")
-                .build();
+        ResponseCookie cookie = buildRefreshCookie(tokenPair.getRefreshToken(), refreshCookieMaxAge());
         return ResponseEntity.status(HttpStatus.OK).header(HttpHeaders.SET_COOKIE, cookie.toString()).header(Constants.ACCESS_TOKEN_HEADER, tokenPair.getAccessToken()).header("Access-Control-Expose-Headers", Constants.ACCESS_TOKEN_HEADER).body(APIResponse.build(null, false, "Login Successful"));
     }
 
@@ -59,13 +61,7 @@ public class AuthController {
         if (refreshToken != null) {
             authService.invalidateRefreshToken(refreshToken);
         }
-        ResponseCookie refreshCookie = ResponseCookie.from(Constants.REFRESH_TOKEN_HEADER, "")
-                .maxAge(0)
-                .secure(true)
-                .httpOnly(true)
-                .path("/")
-                .sameSite("Strict")
-                .build();
+        ResponseCookie refreshCookie = buildRefreshCookie("", Duration.ZERO);
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body(APIResponse.build(null, false, "Logout Successful"));
@@ -78,14 +74,22 @@ public class AuthController {
         }
         JwtTokenPair tokenPair = authService.validateTokenAndGetNewPair(refreshToken);
         //Setting cookie in response header
-        ResponseCookie cookie = ResponseCookie.from(Constants.REFRESH_TOKEN_HEADER, tokenPair.getRefreshToken())
-                .maxAge(Duration.ofDays(30))
-                .secure(true)
+        ResponseCookie cookie = buildRefreshCookie(tokenPair.getRefreshToken(), refreshCookieMaxAge());
+        return ResponseEntity.status(HttpStatus.OK).header(HttpHeaders.SET_COOKIE, cookie.toString()).header(Constants.ACCESS_TOKEN_HEADER, tokenPair.getAccessToken()).header("Access-Control-Expose-Headers", Constants.ACCESS_TOKEN_HEADER).body(APIResponse.build(null, false, "Login Successful"));
+    }
+
+    private Duration refreshCookieMaxAge() {
+        return Duration.ofMillis(tokenConfig.getRefreshTokenExpirationMs());
+    }
+
+    private ResponseCookie buildRefreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(Constants.REFRESH_TOKEN_HEADER, value)
+                .maxAge(maxAge)
+                .secure(secureCookie)
                 .httpOnly(true)
                 .path("/")
                 .sameSite("Strict")
                 .build();
-        return ResponseEntity.status(HttpStatus.OK).header(HttpHeaders.SET_COOKIE, cookie.toString()).header(Constants.ACCESS_TOKEN_HEADER, tokenPair.getAccessToken()).header("Access-Control-Expose-Headers", Constants.ACCESS_TOKEN_HEADER).body(APIResponse.build(null, false, "Login Successful"));
     }
 
 }

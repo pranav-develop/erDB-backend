@@ -22,6 +22,8 @@ import java.util.List;
 @Component
 public class UserEmailPasswordSignupDataValidator extends Validator<EmailPasswordSignUpDTO> {
 
+    private static final int MIN_NAME_LENGTH = 4;
+
     @Override
     public Class<EmailPasswordSignUpDTO> getSupportedClass() {
         return EmailPasswordSignUpDTO.class;
@@ -31,15 +33,22 @@ public class UserEmailPasswordSignupDataValidator extends Validator<EmailPasswor
     public ValidationResponse validate(EmailPasswordSignUpDTO data) {
         List<ValidationResponse.ValidationMessage> messages = new ArrayList<>();
 
-        String password = GeneralUtils.validatePassword(data.getPassword());
-        if(GeneralUtils.validatePassword(data.getPassword()) != null) {
+        String passwordError = GeneralUtils.validatePassword(data.getPassword());
+        if(passwordError != null) {
             messages.add(ValidationResponse.ValidationMessage.builder()
                     .key("password")
-                    .message(password)
+                    .message(passwordError)
                     .build());
         }
 
-        if(GeneralUtils.isEmailValid(data.getEmail())) {
+        if(data.getName() == null || data.getName().trim().length() < MIN_NAME_LENGTH) {
+            messages.add(ValidationResponse.ValidationMessage.builder()
+                    .key("name")
+                    .message("Name should be at least " + MIN_NAME_LENGTH + " characters")
+                    .build());
+        }
+
+        if(!GeneralUtils.isEmailValid(data.getEmail())) {
             messages.add(ValidationResponse.ValidationMessage.builder()
                     .key("email")
                     .message("Please enter a valid email")

@@ -1,7 +1,7 @@
 package com.pranav.erdb.mapper;
 
+import com.pranav.erdb.dto.organization.CreateOrganizationDTO;
 import com.pranav.erdb.dto.organization.OrganizationDTO;
-import com.pranav.erdb.dto.organization.OrganizationWithRoleDTO;
 import com.pranav.erdb.entity.Organization;
 import org.mapstruct.Mapper;
 
@@ -12,5 +12,5 @@ public interface OrganizationMapper {
 
     Organization toEntity(OrganizationDTO dto);
 
-    Organization toEntity(OrganizationWithRoleDTO dto);
+    Organization toEntity(CreateOrganizationDTO dto);
 }

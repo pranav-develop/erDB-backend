@@ -23,15 +23,18 @@ import com.pranav.erdb.repositories.UserRepository;
 import com.pranav.erdb.utils.GeneralUtils;
 import com.pranav.erdb.validator.DataValidatorFactory;
 import com.pranav.erdb.validator.Validator;
-import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Slf4j
 @Service
 public class AuthService {
+
+    private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 
     @Autowired
     private DataValidatorFactory dataValidatorFactory;
@@ -58,18 +61,28 @@ public class AuthService {
     }
 
     public void signUpEmailPassword(EmailPasswordSignUpDTO emailPasswordSignUpDTO) throws ValidationException {
+        emailPasswordSignUpDTO.setEmail(GeneralUtils.normalizeEmail(emailPasswordSignUpDTO.getEmail()));
 
         Validator<EmailPasswordSignUpDTO> validator = dataValidatorFactory.getDataValidator(EmailPasswordSignUpDTO.class);
 
         ValidationResponse validationResponse = validator.validate(emailPasswordSignUpDTO);
 
-        if(GeneralUtils.isEmpty(validationResponse.getMessages())) {
+        if(!GeneralUtils.isEmpty(validationResponse.getMessages())) {
             throw new ValidationException("Validation Error while signup", validationResponse);
         }
 
+        if (userRepository.existsByEmail(emailPasswordSignUpDTO.getEmail())) {
+            throw new ValidationException("Email already registered", ValidationResponse.builder()
+                    .messages(List.of(ValidationResponse.ValidationMessage.builder()
+                            .key("email")
+                            .message("Email already registered")
+                            .build()))
+                    .build());
+        }
+
         User user = User.builder()
-                .email(emailPasswordSignUpDTO.getEmail().toLowerCase())
-                .name("User")
+                .email(emailPasswordSignUpDTO.getEmail())
+                .name(emailPasswordSignUpDTO.getName().trim())
                 .build();
 
         UserPassword password = this.generateUserPassword(emailPasswordSignUpDTO.getPassword());
@@ -80,21 +93,22 @@ public class AuthService {
     }
 
     public JwtTokenPair loginEmailPassword(EmailPasswordLoginDTO emailPasswordLoginDTO) throws ValidationException {
+        emailPasswordLoginDTO.setEmail(GeneralUtils.normalizeEmail(emailPasswordLoginDTO.getEmail()));
         Validator<EmailPasswordLoginDTO> validator = dataValidatorFactory.getDataValidator(EmailPasswordLoginDTO.class);
         ValidationResponse validationResponse = validator.validate(emailPasswordLoginDTO);
-        if(GeneralUtils.isEmpty(validationResponse.getMessages())) {
+        if(!GeneralUtils.isEmpty(validationResponse.getMessages())) {
             throw new ValidationException("Validation Error while login", validationResponse);
         }
         User user = userRepository.getUserByEmail(emailPasswordLoginDTO.getEmail());
-        if(user == null) {
-            log.error("No user found with email: {}", emailPasswordLoginDTO.getEmail());
-            throw new EntityNotFoundException("User with email " + emailPasswordLoginDTO.getEmail() + " not found");
+        if(user == null || !User.Status.ACTIVE.equals(user.getStatus())) {
+            log.warn("No active user found with email: {}", emailPasswordLoginDTO.getEmail());
+            throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
         }
 
         boolean isPasswordValid = this.validateUserPassword(user.getUserPassword().getPasswordHash(), emailPasswordLoginDTO.getPassword());
         if (!isPasswordValid) {
             log.warn("Invalid password for user: {}", emailPasswordLoginDTO.getEmail());
-            throw new ValidationException("Invalid password", validationResponse);
+            throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
         }
 
         // Generate jwt
@@ -111,7 +125,7 @@ public class AuthService {
         }
         User user = userService.getActiveUserById(userId);
         if(GeneralUtils.isEmpty(user)) {
-            throw new EntityNotFoundException("User with id " + userId + " not found");
+            throw new UnauthorizedException("User is not active");
         }
         tokenCache.invalidateRefreshToken(refreshToken);
         return tokenService.generateJwtPair(user);

@@ -25,6 +25,6 @@ public class UserController {
     @GetMapping
     public ResponseEntity<APIResponse<UserDTO>> getUserDetails(@ResolveUserContext UserContext userContext) {
         User user = userService.getUserById(userContext.getUserId());
-        return new ResponseEntity<>(APIResponse.build(userMapper.toDTO(user), null, "User fetched successfully"), HttpStatus.OK);
+        return new ResponseEntity<>(APIResponse.build(userMapper.toDTO(user), false,"User fetched successfully"), HttpStatus.OK);
     }
 }

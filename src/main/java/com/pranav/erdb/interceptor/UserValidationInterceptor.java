@@ -40,9 +40,9 @@ public class UserValidationInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        User user = userService.getUserById(userId);
+        User user = userService.getActiveUserById(userId);
         if (user == null) {
-            log.error("No user found with id {}", userId);
+            log.error("No active user found with id {}", userId);
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             return false;
         }

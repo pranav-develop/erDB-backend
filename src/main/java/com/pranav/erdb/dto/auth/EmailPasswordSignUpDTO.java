@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 @Builder(toBuilder = true)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class EmailPasswordSignUpDTO {
+    private String name;
     private String email;
     private String password;
 }

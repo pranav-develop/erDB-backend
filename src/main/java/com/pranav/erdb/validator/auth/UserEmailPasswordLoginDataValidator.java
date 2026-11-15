@@ -16,7 +16,7 @@ public class UserEmailPasswordLoginDataValidator extends Validator<EmailPassword
     public ValidationResponse validate(EmailPasswordLoginDTO data) {
         List<ValidationResponse.ValidationMessage> messages = new ArrayList<>();
 
-        if(GeneralUtils.isEmailValid(data.getEmail())) {
+        if(!GeneralUtils.isEmailValid(data.getEmail())) {
             messages.add(ValidationResponse.ValidationMessage.builder()
                     .key("email")
                     .message("Please enter a valid email")

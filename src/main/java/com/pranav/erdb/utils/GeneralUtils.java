@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 public class GeneralUtils {
 
     private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final Pattern SPECIAL_CHARACTER_PATTERN = Pattern.compile("[@$!%*?&]");
+    private static final Pattern UPPERCASE_PATTERN = Pattern.compile("[A-Z]");
 
     public static boolean isEmpty(Long value) {
         return value == null || value == 0L;
@@ -66,15 +68,22 @@ public class GeneralUtils {
         return email != null && p.matcher(email).matches();
     }
 
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase();
+    }
+
     public static String validatePassword(String password) {
+        if (password == null || password.isBlank()) {
+            return "Password is required";
+        }
         if (password.length() < 7) {
             return "Password should be at least 7 characters";
         }
-        if (!password.matches("(?=.*[@$!%*?&])")) {
+        if (!SPECIAL_CHARACTER_PATTERN.matcher(password).find()) {
             return "Password should contain at least one special character";
         }
-        if(password.matches("(?=.*[A-Z])")) {
-            return "Password should contain at least on Uppercase character";
+        if (!UPPERCASE_PATTERN.matcher(password).find()) {
+            return "Password should contain at least one uppercase character";
         }
         return null;
     }

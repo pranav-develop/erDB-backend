@@ -16,6 +16,9 @@ import org.hibernate.annotations.ColumnDefault;
 @SuperBuilder
 @AllArgsConstructor
 @NoArgsConstructor
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "uk_organization_user_organization_id_user_id",
+        columnNames = {"organization_id", "user_id"}))
 public class OrganizationUser extends BaseEntity {
 
     @Column(nullable = false)

@@ -1,9 +1,10 @@
 package com.pranav.erdb.controller.v1;
 
 import com.pranav.erdb.controller.ControllerRoutes;
-import com.pranav.erdb.dto.organization.OrganizationDTO;
+import com.pranav.erdb.dto.organization.CreateOrganizationDTO;
 import com.pranav.erdb.dto.organization.OrganizationWithRoleDTO;
 import com.pranav.erdb.dto.response.APIResponse;
+import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.model.UserContext;
 import com.pranav.erdb.service.OrganizationService;
 import com.pranav.erdb.utils.Constants;
@@ -28,9 +29,9 @@ public class OrganizationController {
     }
 
     @PostMapping
-    public ResponseEntity<APIResponse<OrganizationDTO>> createOrganization(@RequestBody OrganizationWithRoleDTO organizationWithRoleDTO,
-                                                                                         @RequestAttribute(Constants.USER_CONTEXT_HEADER) UserContext userContext) {
-        OrganizationDTO organization = organizationService.createOrganization(organizationWithRoleDTO, userContext);
-        return new ResponseEntity<>(APIResponse.build(organization, false, "Organization Created successfully"), HttpStatus.OK);
+    public ResponseEntity<APIResponse<OrganizationWithRoleDTO>> createOrganization(@RequestBody CreateOrganizationDTO createOrganizationDTO,
+                                                                                         @RequestAttribute(Constants.USER_CONTEXT_HEADER) UserContext userContext) throws ValidationException {
+        OrganizationWithRoleDTO organization = organizationService.createOrganization(createOrganizationDTO, userContext);
+        return new ResponseEntity<>(APIResponse.build(organization, false, "Organization Created successfully"), HttpStatus.CREATED);
     }
 }

@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -33,6 +34,7 @@ public class TokenService {
                 .compact();
 
         String refreshToken = Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(user.getId())
                 .issuedAt(now)
                 .expiration(refreshExpiration)
