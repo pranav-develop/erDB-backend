@@ -1,8 +1,9 @@
 package com.pranav.erdb.service;
 
 import com.pranav.erdb.dto.auth.ValidationResponse;
-import com.pranav.erdb.dto.diagram.CreateDiagramDTO;
+import com.pranav.erdb.dto.diagram.SaveDiagramDTO;
 import com.pranav.erdb.dto.diagram.DiagramDTO;
+import com.pranav.erdb.dto.diagram.DiagramSort;
 import com.pranav.erdb.dto.diagram.DiagramSummaryDTO;
 import com.pranav.erdb.entity.Diagram;
 import com.pranav.erdb.entity.DiagramContent;
@@ -22,15 +23,17 @@ import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.Timestamp;
 
 @Service
 public class DiagramService {
 
     public static final int DEFAULT_PAGE_SIZE = 20;
     public static final int MAX_PAGE_SIZE = 100;
+    public static final int MAX_QUERY_LENGTH = 100;
 
     @Autowired
     private DiagramRepository diagramRepository;
@@ -48,31 +51,57 @@ public class DiagramService {
     private DataValidatorFactory dataValidatorFactory;
 
     @Transactional
-    public DiagramDTO createDiagram(String organizationId, CreateDiagramDTO createDiagramDTO, UserContext userContext) throws ValidationException {
+    public DiagramDTO createDiagram(String organizationId, SaveDiagramDTO saveDiagramDTO, UserContext userContext) throws ValidationException {
         Organization organization = getOrganizationForMember(organizationId, userContext);
 
-        if (createDiagramDTO.getType() == null) {
-            createDiagramDTO.setType(DiagramType.VISUAL);
+        if (saveDiagramDTO.getType() == null) {
+            saveDiagramDTO.setType(DiagramType.VISUAL);
         }
-        Validator<CreateDiagramDTO> validator = dataValidatorFactory.getDataValidator(CreateDiagramDTO.class);
-        ValidationResponse validationResponse = validator.validate(createDiagramDTO);
-        if (!GeneralUtils.isEmpty(validationResponse.getMessages())) {
-            throw new ValidationException("Validation Error while creating diagram", validationResponse);
-        }
+        validate(saveDiagramDTO, "Validation Error while creating diagram");
 
-        String description = createDiagramDTO.getDescription();
         Diagram diagram = diagramRepository.save(Diagram.builder()
-                .name(createDiagramDTO.getName().trim())
-                .description(description == null || description.isBlank() ? null : description.trim())
-                .type(createDiagramDTO.getType())
+                .name(saveDiagramDTO.getName().trim())
+                .description(normalizeDescription(saveDiagramDTO.getDescription()))
+                .type(saveDiagramDTO.getType())
                 .organization(organization)
                 .createdBy(userService.getUserById(userContext.getUserId()))
                 .build());
         // Flush so the inserts run now and the generated timestamps are in the response
         DiagramContent diagramContent = diagramContentRepository.saveAndFlush(DiagramContent.builder()
                 .diagram(diagram)
-                .content(createDiagramDTO.getContent())
+                .content(saveDiagramDTO.getContent())
                 .build());
+
+        return diagramMapper.toDTO(diagram, diagramContent.getContent());
+    }
+
+    @Transactional(readOnly = true)
+    public DiagramDTO getDiagram(String organizationId, String diagramId, UserContext userContext) {
+        getOrganizationForMember(organizationId, userContext);
+        Diagram diagram = getDiagramInOrganization(diagramId, organizationId);
+        return diagramMapper.toDTO(diagram, getDiagramContent(diagramId).getContent());
+    }
+
+    /**
+     * Replaces name, description and content. The stored type is kept and used for validation.
+     */
+    @Transactional
+    public DiagramDTO updateDiagram(String organizationId, String diagramId, SaveDiagramDTO saveDiagramDTO, UserContext userContext) throws ValidationException {
+        getOrganizationForMember(organizationId, userContext);
+        Diagram diagram = getDiagramInOrganization(diagramId, organizationId);
+
+        saveDiagramDTO.setType(diagram.getType());
+        validate(saveDiagramDTO, "Validation Error while updating diagram");
+
+        diagram.setName(saveDiagramDTO.getName().trim());
+        diagram.setDescription(normalizeDescription(saveDiagramDTO.getDescription()));
+        // A content-only save leaves the diagram row unchanged, so @UpdateTimestamp would not
+        // fire; setting it keeps the list order (newest first) in line with the save.
+        diagram.setUpdatedAt(new Timestamp(System.currentTimeMillis()));
+        DiagramContent diagramContent = getDiagramContent(diagramId);
+        diagramContent.setContent(saveDiagramDTO.getContent());
+        // Flush so the updates run now and the response carries the new timestamps
+        diagramRepository.flush();
 
         return diagramMapper.toDTO(diagram, diagramContent.getContent());
     }
@@ -81,13 +110,30 @@ public class DiagramService {
      * Newest first. Page is 0-based; size is clamped to 1..MAX_PAGE_SIZE.
      */
     @Transactional(readOnly = true)
-    public Page<DiagramSummaryDTO> getDiagrams(String organizationId, int page, int size, UserContext userContext) {
+    public Page<DiagramSummaryDTO> getDiagrams(String organizationId, int page, int size, String query,
+                                               DiagramSort sort, UserContext userContext) {
         getOrganizationForMember(organizationId, userContext);
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by(Sort.Direction.DESC, "updatedAt"));
-        return diagramRepository.findSummariesByOrganizationId(organizationId, pageRequest);
+                (sort == null ? DiagramSort.UPDATED : sort).toSort());
+        return diagramRepository.findSummariesByOrganizationId(organizationId, toNamePattern(query), pageRequest);
+    }
+
+    /**
+     * Case-insensitive "name contains" pattern. LIKE wildcards in the search text are escaped,
+     * so searching "100%" matches the literal text. No search text matches every name.
+     */
+    static String toNamePattern(String query) {
+        if (query == null || query.isBlank()) {
+            return "%";
+        }
+        String text = query.trim().toLowerCase();
+        if (text.length() > MAX_QUERY_LENGTH) {
+            text = text.substring(0, MAX_QUERY_LENGTH);
+        }
+        String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return "%" + escaped + "%";
     }
 
     /**
@@ -98,5 +144,30 @@ public class DiagramService {
             throw new EntityNotFoundException("Organization not found");
         }
         return organizationRepository.getReferenceById(organizationId);
+    }
+
+    /**
+     * A diagram from another organization gets the same 404 as a missing one.
+     */
+    private Diagram getDiagramInOrganization(String diagramId, String organizationId) {
+        return diagramRepository.findByIdAndOrganization_Id(diagramId, organizationId)
+                .orElseThrow(() -> new EntityNotFoundException("Diagram not found"));
+    }
+
+    private DiagramContent getDiagramContent(String diagramId) {
+        return diagramContentRepository.findById(diagramId)
+                .orElseThrow(() -> new EntityNotFoundException("Diagram not found"));
+    }
+
+    private void validate(SaveDiagramDTO saveDiagramDTO, String errorMessage) throws ValidationException {
+        Validator<SaveDiagramDTO> validator = dataValidatorFactory.getDataValidator(SaveDiagramDTO.class);
+        ValidationResponse validationResponse = validator.validate(saveDiagramDTO);
+        if (!GeneralUtils.isEmpty(validationResponse.getMessages())) {
+            throw new ValidationException(errorMessage, validationResponse);
+        }
+    }
+
+    private String normalizeDescription(String description) {
+        return description == null || description.isBlank() ? null : description.trim();
     }
 }

@@ -3,7 +3,7 @@ package com.pranav.erdb.validator.diagram;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pranav.erdb.dto.auth.ValidationResponse;
-import com.pranav.erdb.dto.diagram.CreateDiagramDTO;
+import com.pranav.erdb.dto.diagram.SaveDiagramDTO;
 import com.pranav.erdb.entity.enums.DiagramType;
 import org.junit.jupiter.api.Test;
 
@@ -11,11 +11,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class CreateDiagramDataValidatorTest {
+class SaveDiagramDataValidatorTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final CreateDiagramDataValidator validator =
-            new CreateDiagramDataValidator(List.of(new VisualDiagramContentValidator()));
+    private final SaveDiagramDataValidator validator =
+            new SaveDiagramDataValidator(List.of(new VisualDiagramContentValidator()));
 
     @Test
     void acceptsValidVisualDiagram() {
@@ -56,7 +56,7 @@ class CreateDiagramDataValidatorTest {
     }
 
     private List<ValidationResponse.ValidationMessage> validate(String name, String description, com.fasterxml.jackson.databind.JsonNode content) {
-        return validator.validate(CreateDiagramDTO.builder()
+        return validator.validate(SaveDiagramDTO.builder()
                 .name(name)
                 .description(description)
                 .type(DiagramType.VISUAL)

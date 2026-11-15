@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @ControllerAdvice
@@ -55,5 +56,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<APIResponse<Void>> handleNoResourceFoundException(NoResourceFoundException e) {
         return new ResponseEntity<>(APIResponse.build(null, true, "Resource not found"), HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<APIResponse<Void>> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e) {
+        log.warn("Invalid value for request parameter {}: {}", e.getName(), e.getValue());
+        return new ResponseEntity<>(APIResponse.build(null, true, "Invalid value for " + e.getName()), HttpStatus.BAD_REQUEST);
     }
 }

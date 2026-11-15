@@ -1,7 +1,7 @@
 package com.pranav.erdb.validator.diagram;
 
 import com.pranav.erdb.dto.auth.ValidationResponse;
-import com.pranav.erdb.dto.diagram.CreateDiagramDTO;
+import com.pranav.erdb.dto.diagram.SaveDiagramDTO;
 import com.pranav.erdb.entity.enums.DiagramType;
 import com.pranav.erdb.validator.Validator;
 import org.springframework.stereotype.Component;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-public class CreateDiagramDataValidator extends Validator<CreateDiagramDTO> {
+public class SaveDiagramDataValidator extends Validator<SaveDiagramDTO> {
 
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_DESCRIPTION_LENGTH = 500;
@@ -21,14 +21,14 @@ public class CreateDiagramDataValidator extends Validator<CreateDiagramDTO> {
 
     private final Map<DiagramType, DiagramContentValidator> contentValidators = new EnumMap<>(DiagramType.class);
 
-    public CreateDiagramDataValidator(List<DiagramContentValidator> contentValidators) {
+    public SaveDiagramDataValidator(List<DiagramContentValidator> contentValidators) {
         for (DiagramContentValidator contentValidator : contentValidators) {
             this.contentValidators.put(contentValidator.getSupportedType(), contentValidator);
         }
     }
 
     @Override
-    public ValidationResponse validate(CreateDiagramDTO data) {
+    public ValidationResponse validate(SaveDiagramDTO data) {
         List<ValidationResponse.ValidationMessage> messages = new ArrayList<>();
 
         String name = data.getName() == null ? "" : data.getName().trim();
@@ -65,7 +65,7 @@ public class CreateDiagramDataValidator extends Validator<CreateDiagramDTO> {
     }
 
     @Override
-    public Class<CreateDiagramDTO> getSupportedClass() {
-        return CreateDiagramDTO.class;
+    public Class<SaveDiagramDTO> getSupportedClass() {
+        return SaveDiagramDTO.class;
     }
 }

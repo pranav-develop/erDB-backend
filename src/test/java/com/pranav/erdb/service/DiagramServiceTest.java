@@ -1,8 +1,11 @@
 package com.pranav.erdb.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pranav.erdb.dto.diagram.CreateDiagramDTO;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.pranav.erdb.dto.diagram.SaveDiagramDTO;
 import com.pranav.erdb.dto.diagram.DiagramDTO;
+import com.pranav.erdb.dto.diagram.DiagramSort;
 import com.pranav.erdb.entity.Diagram;
 import com.pranav.erdb.entity.DiagramContent;
 import com.pranav.erdb.entity.Organization;
@@ -17,7 +20,7 @@ import com.pranav.erdb.repositories.DiagramRepository;
 import com.pranav.erdb.repositories.OrganizationRepository;
 import com.pranav.erdb.repositories.OrganizationUserRepository;
 import com.pranav.erdb.validator.DataValidatorFactory;
-import com.pranav.erdb.validator.diagram.CreateDiagramDataValidator;
+import com.pranav.erdb.validator.diagram.SaveDiagramDataValidator;
 import com.pranav.erdb.validator.diagram.VisualDiagramContentValidator;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -31,10 +34,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.sql.Timestamp;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -42,6 +48,7 @@ import static org.mockito.Mockito.*;
 class DiagramServiceTest {
 
     private static final String ORG_ID = "org-1";
+    private static final String DIAGRAM_ID = "diagram-1";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final UserContext userContext = UserContext.builder().userId("user-1").build();
@@ -66,10 +73,10 @@ class DiagramServiceTest {
 
     @Test
     void create_savesDiagramAndContentWithServerSideOrganizationAndCreator() throws Exception {
-        CreateDiagramDTO dto = objectMapper.readValue("""
+        SaveDiagramDTO dto = objectMapper.readValue("""
                 {"id":"client-id","organizationId":"other-org","createdBy":"someone",
                  "name":"  Orders  ","description":"  ","content":{"nodes":[],"edges":[]}}
-                """, CreateDiagramDTO.class);
+                """, SaveDiagramDTO.class);
         Organization organization = Organization.builder().id(ORG_ID).build();
         User user = User.builder().name("John Doe").build();
         givenMember(true);
@@ -108,7 +115,7 @@ class DiagramServiceTest {
         givenMember(false);
 
         assertThrows(EntityNotFoundException.class, () -> diagramService.createDiagram(ORG_ID,
-                CreateDiagramDTO.builder().name("Orders").content(objectMapper.createObjectNode()).build(), userContext));
+                SaveDiagramDTO.builder().name("Orders").content(objectMapper.createObjectNode()).build(), userContext));
         verifyNoInteractions(diagramRepository, diagramContentRepository);
     }
 
@@ -119,7 +126,7 @@ class DiagramServiceTest {
         when(organizationRepository.getReferenceById(ORG_ID)).thenReturn(Organization.builder().id(ORG_ID).build());
 
         assertThrows(ValidationException.class, () -> diagramService.createDiagram(ORG_ID,
-                CreateDiagramDTO.builder().name("Orders").content(objectMapper.createObjectNode()).build(), userContext));
+                SaveDiagramDTO.builder().name("Orders").content(objectMapper.createObjectNode()).build(), userContext));
         verifyNoInteractions(diagramRepository, diagramContentRepository);
     }
 
@@ -127,20 +134,20 @@ class DiagramServiceTest {
     void list_rejectsNonMember() {
         givenMember(false);
 
-        assertThrows(EntityNotFoundException.class, () -> diagramService.getDiagrams(ORG_ID, 0, 20, userContext));
+        assertThrows(EntityNotFoundException.class, () -> diagramService.getDiagrams(ORG_ID, 0, 20, null, null, userContext));
         verifyNoInteractions(diagramRepository);
     }
 
     @Test
-    void list_clampsPagingAndSortsNewestFirst() {
+    void list_clampsPagingAndSortsNewestFirstByDefault() {
         givenMember(true);
-        when(diagramRepository.findSummariesByOrganizationId(eq(ORG_ID), any(Pageable.class))).thenReturn(Page.empty());
+        when(diagramRepository.findSummariesByOrganizationId(eq(ORG_ID), anyString(), any(Pageable.class))).thenReturn(Page.empty());
 
-        diagramService.getDiagrams(ORG_ID, -3, 500, userContext);
-        diagramService.getDiagrams(ORG_ID, 2, 0, userContext);
+        diagramService.getDiagrams(ORG_ID, -3, 500, null, null, userContext);
+        diagramService.getDiagrams(ORG_ID, 2, 0, null, null, userContext);
 
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-        verify(diagramRepository, times(2)).findSummariesByOrganizationId(eq(ORG_ID), captor.capture());
+        verify(diagramRepository, times(2)).findSummariesByOrganizationId(eq(ORG_ID), eq("%"), captor.capture());
         List<Pageable> pageables = captor.getAllValues();
         assertEquals(0, pageables.get(0).getPageNumber());
         assertEquals(DiagramService.MAX_PAGE_SIZE, pageables.get(0).getPageSize());
@@ -149,12 +156,144 @@ class DiagramServiceTest {
         assertEquals(Sort.Direction.DESC, pageables.get(0).getSort().getOrderFor("updatedAt").getDirection());
     }
 
+    @Test
+    void list_passesSearchPatternAndChosenSort() {
+        givenMember(true);
+        when(diagramRepository.findSummariesByOrganizationId(eq(ORG_ID), anyString(), any(Pageable.class))).thenReturn(Page.empty());
+
+        diagramService.getDiagrams(ORG_ID, 0, 20, " Order ", DiagramSort.NAME, userContext);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(diagramRepository).findSummariesByOrganizationId(eq(ORG_ID), eq("%order%"), captor.capture());
+        Sort.Order order = captor.getValue().getSort().getOrderFor("name");
+        assertEquals(Sort.Direction.ASC, order.getDirection());
+        assertTrue(order.isIgnoreCase());
+    }
+
+    @Test
+    void namePattern_matchesAllWithoutSearchAndEscapesWildcards() {
+        assertEquals("%", DiagramService.toNamePattern(null));
+        assertEquals("%", DiagramService.toNamePattern("   "));
+        assertEquals("%order%", DiagramService.toNamePattern("Order"));
+        assertEquals("%100\\%\\_x\\\\y%", DiagramService.toNamePattern("100%_x\\y"));
+        assertEquals(DiagramService.MAX_QUERY_LENGTH + 2, DiagramService.toNamePattern("a".repeat(150)).length());
+    }
+
+    @Test
+    void sortOptions_mapToFieldAndDirection() {
+        assertEquals(Sort.Direction.DESC, DiagramSort.UPDATED.toSort().getOrderFor("updatedAt").getDirection());
+        assertEquals(Sort.Direction.ASC, DiagramSort.NAME.toSort().getOrderFor("name").getDirection());
+        assertEquals(Sort.Direction.DESC, DiagramSort.CREATED.toSort().getOrderFor("createdAt").getDirection());
+    }
+
+    @Test
+    void get_returnsDiagramWithContent() {
+        givenMember(true);
+        Diagram diagram = existingDiagram();
+        when(diagramRepository.findByIdAndOrganization_Id(DIAGRAM_ID, ORG_ID)).thenReturn(Optional.of(diagram));
+        when(diagramContentRepository.findById(DIAGRAM_ID)).thenReturn(Optional.of(
+                DiagramContent.builder().diagram(diagram).content(visualContent(1)).build()));
+
+        DiagramDTO result = diagramService.getDiagram(ORG_ID, DIAGRAM_ID, userContext);
+
+        assertEquals("Orders", result.getName());
+        assertEquals("John Doe", result.getCreatedByName());
+        assertEquals(1, result.getContent().path("nodes").size());
+    }
+
+    @Test
+    void get_rejectsNonMember() {
+        givenMember(false);
+
+        assertThrows(EntityNotFoundException.class, () -> diagramService.getDiagram(ORG_ID, DIAGRAM_ID, userContext));
+        verifyNoInteractions(diagramRepository, diagramContentRepository);
+    }
+
+    @Test
+    void get_rejectsDiagramFromAnotherOrganization() {
+        givenMember(true);
+        when(diagramRepository.findByIdAndOrganization_Id(DIAGRAM_ID, ORG_ID)).thenReturn(Optional.empty());
+
+        EntityNotFoundException e = assertThrows(EntityNotFoundException.class,
+                () -> diagramService.getDiagram(ORG_ID, DIAGRAM_ID, userContext));
+        assertEquals("Diagram not found", e.getMessage());
+        verifyNoInteractions(diagramContentRepository);
+    }
+
+    @Test
+    void update_replacesFieldsKeepsTypeAndBumpsUpdatedAt() throws Exception {
+        givenMember(true);
+        givenValidator();
+        Diagram diagram = existingDiagram();
+        Timestamp before = diagram.getUpdatedAt();
+        DiagramContent content = DiagramContent.builder().diagram(diagram).content(visualContent(0)).build();
+        when(diagramRepository.findByIdAndOrganization_Id(DIAGRAM_ID, ORG_ID)).thenReturn(Optional.of(diagram));
+        when(diagramContentRepository.findById(DIAGRAM_ID)).thenReturn(Optional.of(content));
+
+        DiagramDTO result = diagramService.updateDiagram(ORG_ID, DIAGRAM_ID, SaveDiagramDTO.builder()
+                .name("  Orders v2 ")
+                .description("  Updated  ")
+                .content(visualContent(2))
+                .build(), userContext);
+
+        assertEquals("Orders v2", diagram.getName());
+        assertEquals("Updated", diagram.getDescription());
+        assertEquals(DiagramType.VISUAL, diagram.getType());
+        assertTrue(diagram.getUpdatedAt().after(before), "content-only saves must still move the diagram up the list");
+        assertEquals(2, content.getContent().path("nodes").size());
+        assertEquals(2, result.getContent().path("nodes").size());
+        verify(diagramRepository).flush();
+    }
+
+    @Test
+    void update_validatesAgainstStoredTypeWithoutChangingAnything() {
+        givenMember(true);
+        givenValidator();
+        Diagram diagram = existingDiagram();
+        when(diagramRepository.findByIdAndOrganization_Id(DIAGRAM_ID, ORG_ID)).thenReturn(Optional.of(diagram));
+
+        assertThrows(ValidationException.class, () -> diagramService.updateDiagram(ORG_ID, DIAGRAM_ID,
+                SaveDiagramDTO.builder().name("Orders v2").content(objectMapper.createObjectNode()).build(), userContext));
+        assertEquals("Orders", diagram.getName());
+        verifyNoInteractions(diagramContentRepository);
+    }
+
+    @Test
+    void update_rejectsDiagramFromAnotherOrganization() {
+        givenMember(true);
+        when(diagramRepository.findByIdAndOrganization_Id(DIAGRAM_ID, ORG_ID)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> diagramService.updateDiagram(ORG_ID, DIAGRAM_ID,
+                SaveDiagramDTO.builder().name("Orders").content(visualContent(0)).build(), userContext));
+        verifyNoInteractions(diagramContentRepository);
+    }
+
+    private Diagram existingDiagram() {
+        return Diagram.builder()
+                .id(DIAGRAM_ID)
+                .name("Orders")
+                .type(DiagramType.VISUAL)
+                .createdBy(User.builder().name("John Doe").build())
+                .updatedAt(new Timestamp(System.currentTimeMillis() - 60_000))
+                .build();
+    }
+
+    private ObjectNode visualContent(int nodeCount) {
+        ObjectNode content = objectMapper.createObjectNode();
+        ArrayNode nodes = content.putArray("nodes");
+        for (int i = 0; i < nodeCount; i++) {
+            nodes.addObject().put("id", "node-" + i);
+        }
+        content.putArray("edges");
+        return content;
+    }
+
     private void givenMember(boolean isMember) {
         when(organizationUserRepository.existsByUser_IdAndOrganization_Id("user-1", ORG_ID)).thenReturn(isMember);
     }
 
     private void givenValidator() {
-        when(dataValidatorFactory.getDataValidator(CreateDiagramDTO.class))
-                .thenReturn(new CreateDiagramDataValidator(List.of(new VisualDiagramContentValidator())));
+        when(dataValidatorFactory.getDataValidator(SaveDiagramDTO.class))
+                .thenReturn(new SaveDiagramDataValidator(List.of(new VisualDiagramContentValidator())));
     }
 }
