@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface OrganizationUserRepository extends JpaRepository<OrganizationUser, String> {
     List<OrganizationUser> findAllByUser_Id(String userId);
+
+    boolean existsByUser_IdAndOrganization_Id(String userId, String organizationId);
 }
