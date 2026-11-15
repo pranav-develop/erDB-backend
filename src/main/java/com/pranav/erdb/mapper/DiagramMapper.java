@@ -11,5 +11,7 @@ public interface DiagramMapper {
 
     @Mapping(target = "createdByName", source = "diagram.createdBy.name")
     @Mapping(target = "content", source = "content")
+    @Mapping(target = "validationErrors", ignore = true)
+    @Mapping(target = "queries", ignore = true)
     DiagramDTO toDTO(Diagram diagram, JsonNode content);
 }

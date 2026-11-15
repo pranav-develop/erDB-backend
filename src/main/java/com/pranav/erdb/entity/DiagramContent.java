@@ -33,6 +33,18 @@ public class DiagramContent {
     @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode content;
 
+    /**
+     * Fingerprint of the query-relevant part of the content when the query was last checked;
+     * a save with the same fingerprint skips regeneration. Null until first checked.
+     */
+    @Column(length = 64)
+    private String queryFingerprint;
+
+    /** Problems found in the current content, as a list of {nodeId, message}; null when none */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private JsonNode validationErrors;
+
     @UpdateTimestamp
     @Column(name = "updated_at")
     private Timestamp updatedAt;

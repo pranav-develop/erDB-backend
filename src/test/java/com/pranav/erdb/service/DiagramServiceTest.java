@@ -67,6 +67,8 @@ class DiagramServiceTest {
     private DiagramMapper diagramMapper = new DiagramMapperImpl();
     @Mock
     private DataValidatorFactory dataValidatorFactory;
+    @Mock
+    private DiagramQueryService diagramQueryService;
 
     @InjectMocks
     private DiagramService diagramService;
@@ -89,7 +91,7 @@ class DiagramServiceTest {
             diagram.setId("new-diagram");
             return diagram;
         });
-        when(diagramContentRepository.saveAndFlush(any(DiagramContent.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(diagramContentRepository.save(any(DiagramContent.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         DiagramDTO result = diagramService.createDiagram(ORG_ID, dto, userContext);
 
@@ -106,7 +108,9 @@ class DiagramServiceTest {
         assertSame(user, diagramCaptor.getValue().getCreatedBy());
 
         ArgumentCaptor<DiagramContent> contentCaptor = ArgumentCaptor.forClass(DiagramContent.class);
-        verify(diagramContentRepository).saveAndFlush(contentCaptor.capture());
+        verify(diagramContentRepository).save(contentCaptor.capture());
+        verify(diagramQueryService).refreshQuery(diagramCaptor.getValue(), contentCaptor.getValue());
+        verify(diagramRepository).flush();
         assertSame(diagramCaptor.getValue(), contentCaptor.getValue().getDiagram());
     }
 

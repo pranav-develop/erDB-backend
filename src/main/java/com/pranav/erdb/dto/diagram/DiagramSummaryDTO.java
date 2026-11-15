@@ -1,5 +1,6 @@
 package com.pranav.erdb.dto.diagram;
 
+import com.pranav.erdb.entity.enums.DiagramQueryStatus;
 import com.pranav.erdb.entity.enums.DiagramType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,4 +25,5 @@ public class DiagramSummaryDTO {
     private String createdByName;
     private Timestamp createdAt;
     private Timestamp updatedAt;
+    private DiagramQueryStatus queryStatus;
 }

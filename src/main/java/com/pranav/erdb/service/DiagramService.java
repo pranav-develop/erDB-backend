@@ -49,6 +49,8 @@ public class DiagramService {
     private DiagramMapper diagramMapper;
     @Autowired
     private DataValidatorFactory dataValidatorFactory;
+    @Autowired
+    private DiagramQueryService diagramQueryService;
 
     @Transactional
     public DiagramDTO createDiagram(String organizationId, SaveDiagramDTO saveDiagramDTO, UserContext userContext) throws ValidationException {
@@ -66,20 +68,22 @@ public class DiagramService {
                 .organization(organization)
                 .createdBy(userService.getUserById(userContext.getUserId()))
                 .build());
-        // Flush so the inserts run now and the generated timestamps are in the response
-        DiagramContent diagramContent = diagramContentRepository.saveAndFlush(DiagramContent.builder()
+        DiagramContent diagramContent = diagramContentRepository.save(DiagramContent.builder()
                 .diagram(diagram)
                 .content(saveDiagramDTO.getContent())
                 .build());
+        diagramQueryService.refreshQuery(diagram, diagramContent);
+        // Flush so the inserts run now and the generated timestamps are in the response
+        diagramRepository.flush();
 
-        return diagramMapper.toDTO(diagram, diagramContent.getContent());
+        return toDTO(diagram, diagramContent);
     }
 
     @Transactional(readOnly = true)
     public DiagramDTO getDiagram(String organizationId, String diagramId, UserContext userContext) {
         getOrganizationForMember(organizationId, userContext);
         Diagram diagram = getDiagramInOrganization(diagramId, organizationId);
-        return diagramMapper.toDTO(diagram, getDiagramContent(diagramId).getContent());
+        return toDTO(diagram, getDiagramContent(diagramId));
     }
 
     /**
@@ -100,10 +104,11 @@ public class DiagramService {
         diagram.setUpdatedAt(new Timestamp(System.currentTimeMillis()));
         DiagramContent diagramContent = getDiagramContent(diagramId);
         diagramContent.setContent(saveDiagramDTO.getContent());
+        diagramQueryService.refreshQuery(diagram, diagramContent);
         // Flush so the updates run now and the response carries the new timestamps
         diagramRepository.flush();
 
-        return diagramMapper.toDTO(diagram, diagramContent.getContent());
+        return toDTO(diagram, diagramContent);
     }
 
     /**
@@ -165,6 +170,13 @@ public class DiagramService {
         if (!GeneralUtils.isEmpty(validationResponse.getMessages())) {
             throw new ValidationException(errorMessage, validationResponse);
         }
+    }
+
+    private DiagramDTO toDTO(Diagram diagram, DiagramContent content) {
+        DiagramDTO dto = diagramMapper.toDTO(diagram, content.getContent());
+        dto.setValidationErrors(diagramQueryService.getValidationErrors(content));
+        dto.setQueries(diagramQueryService.getQueries(diagram.getId()));
+        return dto;
     }
 
     private String normalizeDescription(String description) {

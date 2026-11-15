@@ -1,0 +1,61 @@
+package com.pranav.erdb.querybuilder;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.pranav.erdb.entity.enums.DiagramType;
+import com.pranav.erdb.querybuilder.graph.QueryFingerprint;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+class QueryFingerprintTest {
+
+    private final QueryFingerprint fingerprint = new QueryFingerprint(TestDiagram.MAPPER);
+
+    private ObjectNode diagram() {
+        return new TestDiagram()
+                .entity("orders", "orders")
+                .attribute("o_id", "id", "INTEGER", "orders")
+                .output("out", "orders", List.of(), List.of(), null)
+                .build();
+    }
+
+    @Test
+    void ignoresLayoutOnlyChanges() {
+        ObjectNode moved = diagram();
+        ((ObjectNode) moved.withArray("nodes").get(0).get("position")).put("x", 500);
+        ((ObjectNode) moved.withArray("nodes").get(1).get("data")).put("collapsed", true);
+
+        assertEquals(fingerprint.of(DiagramType.VISUAL, diagram()), fingerprint.of(DiagramType.VISUAL, moved));
+    }
+
+    @Test
+    void ignoresNodeOrderAndKeyOrder() {
+        ObjectNode reordered = diagram();
+        var nodes = reordered.withArray("nodes");
+        var first = nodes.remove(0);
+        nodes.add(first);
+
+        assertEquals(fingerprint.of(DiagramType.VISUAL, diagram()), fingerprint.of(DiagramType.VISUAL, reordered));
+    }
+
+    @Test
+    void changesWhenASettingChanges() {
+        ObjectNode renamed = diagram();
+        ((ObjectNode) renamed.withArray("nodes").get(0).get("data")).put("name", "orders_v2");
+
+        assertNotEquals(fingerprint.of(DiagramType.VISUAL, diagram()), fingerprint.of(DiagramType.VISUAL, renamed));
+    }
+
+    @Test
+    void queryDiagramsFingerprintTheirSql() {
+        ObjectNode a = TestDiagram.MAPPER.createObjectNode().put("sql", "SELECT 1");
+        ObjectNode b = TestDiagram.MAPPER.createObjectNode().put("sql", "  SELECT 1 ");
+        ObjectNode c = TestDiagram.MAPPER.createObjectNode().put("sql", "SELECT 2");
+
+        assertEquals(fingerprint.of(DiagramType.QUERY, a), fingerprint.of(DiagramType.QUERY, b));
+        assertNotEquals(fingerprint.of(DiagramType.QUERY, a), fingerprint.of(DiagramType.QUERY, c));
+    }
+}

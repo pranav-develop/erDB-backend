@@ -1,10 +1,12 @@
 package com.pranav.erdb.entity;
 
 import com.pranav.erdb.entity.common.BaseEntity;
+import com.pranav.erdb.entity.enums.DiagramQueryStatus;
 import com.pranav.erdb.entity.enums.DiagramType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.annotations.ColumnDefault;
 
 /**
  * Diagram metadata only. The (potentially large) content lives in {@link DiagramContent},
@@ -28,6 +30,13 @@ public class Diagram extends BaseEntity {
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private DiagramType type;
+
+    /** Kept here (not on the content) so the list can show it without loading content */
+    @Builder.Default
+    @Column(nullable = false)
+    @ColumnDefault("'NONE'")
+    @Enumerated(EnumType.STRING)
+    private DiagramQueryStatus queryStatus = DiagramQueryStatus.NONE;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Organization organization;
