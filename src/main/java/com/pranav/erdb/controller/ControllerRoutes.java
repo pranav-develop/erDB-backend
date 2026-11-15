@@ -17,4 +17,6 @@ public class ControllerRoutes {
 
     public static final String PUBLIC_ROUTE_V1 = V1_ROUTE + "/public";
 
+    public static final String PRIVATE_ROUTE_V1 = V1_ROUTE;
+
 }

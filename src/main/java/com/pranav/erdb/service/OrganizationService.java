@@ -1,0 +1,58 @@
+package com.pranav.erdb.service;
+
+import com.pranav.erdb.dto.organization.OrganizationDTO;
+import com.pranav.erdb.dto.organization.OrganizationWithRoleDTO;
+import com.pranav.erdb.entity.Organization;
+import com.pranav.erdb.entity.OrganizationUser;
+import com.pranav.erdb.entity.User;
+import com.pranav.erdb.entity.enums.UserRole;
+import com.pranav.erdb.mapper.OrganizationMapper;
+import com.pranav.erdb.model.UserContext;
+import com.pranav.erdb.repositories.OrganizationRepository;
+import com.pranav.erdb.repositories.OrganizationUserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class OrganizationService {
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
+    @Autowired
+    private OrganizationUserRepository organizationUserRepository;
+
+    @Autowired
+    private OrganizationMapper organizationMapper;
+    @Autowired
+    private UserService userService;
+
+    public List<OrganizationWithRoleDTO> getOrganizationsForUserId(UserContext userContext) {
+        List<OrganizationUser> organizationUsersList = organizationUserRepository.findAllByUser_Id(userContext.getUserId());
+        List<OrganizationWithRoleDTO> organizationDTOList = new ArrayList<>();
+        for (OrganizationUser organizationUser : organizationUsersList) {
+            organizationDTOList.add(OrganizationWithRoleDTO.builder()
+                    .role(organizationUser.getRole())
+                    .id(organizationUser.getOrganization().getId())
+                    .name(organizationUser.getOrganization().getName())
+                    .logo(organizationUser.getOrganization().getLogo())
+                    .build());
+        }
+        return organizationDTOList;
+    }
+
+    @Transactional
+    public OrganizationDTO createOrganization(OrganizationWithRoleDTO organizationWithRoleDTO, UserContext userContext) {
+        User user = userService.getUserById(userContext.getUserId());
+        Organization organization = organizationMapper.toEntity(organizationWithRoleDTO);
+        organization = organizationRepository.save(organization);
+        OrganizationUser organizationUser = OrganizationUser.builder()
+                .role(UserRole.SUPER_ADMIN).organization(organization).user(user).build();
+        organizationUserRepository.save(organizationUser);
+        return organizationMapper.toDTO(organization);
+    }
+}

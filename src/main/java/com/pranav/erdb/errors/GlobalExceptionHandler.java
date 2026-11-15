@@ -18,6 +18,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(APIResponse.build(null, true, "Something went wrong"), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<APIResponse<Void>> handleUnauthorizedException(UnauthorizedException e) {
+        log.error("Unauthorized request", e);
+        return new ResponseEntity<>(APIResponse.build(null, true, e.getMessage()), HttpStatus.UNAUTHORIZED);
+    }
+
     @ExceptionHandler(ValidationException.class)
     public ResponseEntity<APIResponse<ValidationResponse>> handleValidationException(ValidationException e) {
         log.error("Validation error occurred while processing request", e);

@@ -10,12 +10,14 @@
 
 package com.pranav.erdb.service;
 
+import com.pranav.erdb.cache.TokenCache;
 import com.pranav.erdb.dto.auth.EmailPasswordLoginDTO;
 import com.pranav.erdb.dto.auth.EmailPasswordSignUpDTO;
 import com.pranav.erdb.dto.auth.JwtTokenPair;
 import com.pranav.erdb.dto.auth.ValidationResponse;
 import com.pranav.erdb.entity.User;
 import com.pranav.erdb.entity.UserPassword;
+import com.pranav.erdb.errors.UnauthorizedException;
 import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.repositories.UserRepository;
 import com.pranav.erdb.utils.GeneralUtils;
@@ -41,6 +43,8 @@ public class AuthService {
     private UserRepository userRepository;
     @Autowired
     private TokenService tokenService;
+    @Autowired
+    private TokenCache tokenCache;
 
 
     private boolean validateUserPassword(String passwordHash, String rawPassword) {
@@ -95,5 +99,25 @@ public class AuthService {
 
         // Generate jwt
         return tokenService.generateJwtPair(user);
+    }
+
+    public JwtTokenPair validateTokenAndGetNewPair(String refreshToken) {
+        if (tokenCache.isRefreshTokenInvalidated(refreshToken)) {
+            throw new UnauthorizedException("Refresh token has been invalidated");
+        }
+        String userId = tokenService.validateRefreshToken(refreshToken);
+        if(GeneralUtils.isEmpty(userId)) {
+            throw new UnauthorizedException("Invalid refresh token");
+        }
+        User user = userService.getActiveUserById(userId);
+        if(GeneralUtils.isEmpty(user)) {
+            throw new EntityNotFoundException("User with id " + userId + " not found");
+        }
+        tokenCache.invalidateRefreshToken(refreshToken);
+        return tokenService.generateJwtPair(user);
+    }
+
+    public void invalidateRefreshToken(String refreshToken) {
+        tokenCache.invalidateRefreshToken(refreshToken);
     }
 }

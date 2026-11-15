@@ -15,6 +15,8 @@ import com.pranav.erdb.repositories.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 @Service
 public class UserService {
 
@@ -23,5 +25,21 @@ public class UserService {
 
     public User createUser(User user) {
         return userRepository.save(user);
+    }
+
+    public User getUserByEmail(String email) {
+        return userRepository.getUserByEmail(email);
+    }
+
+    public User getUserById(String userId) {
+        Optional<User> userOptional =  userRepository.findById(userId);
+        return userOptional.orElse(null);
+    }
+    public User getActiveUserById(String id) {
+        Optional<User> user = userRepository.findById(id);
+        if (user.isPresent() && User.Status.ACTIVE.equals(user.get().getStatus())) {
+            return user.get();
+        }
+        return null;
     }
 }

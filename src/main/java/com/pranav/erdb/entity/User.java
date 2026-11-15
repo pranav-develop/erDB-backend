@@ -14,6 +14,12 @@ import java.util.List;
 @AllArgsConstructor
 @Table(name = "users")
 public class User extends BaseEntity {
+
+    public enum Status {
+        ACTIVE,
+        INACTIVE
+    }
+
     @Column
     private String name;
 
@@ -25,6 +31,11 @@ public class User extends BaseEntity {
 
     @Column
     private String profileImage;
+
+    @Builder.Default
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Status status = Status.ACTIVE;
 
     @OneToMany(mappedBy = "user")
     private List<OrganizationUser> organizationUsers;
