@@ -35,6 +35,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(APIResponse.build(e.validationResponse, true, e.getMessage()), HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(ConfigurationException.class)
+    public ResponseEntity<APIResponse<Void>> handleConfigurationException(ConfigurationException e) {
+        log.error("Server configuration missing: {}", e.getMessage());
+        return new ResponseEntity<>(APIResponse.build(null, true, e.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<APIResponse<Void>> handleEntityNotFoundException(EntityNotFoundException e) {
         log.warn("Entity not found: {}", e.getMessage());

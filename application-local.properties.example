@@ -4,3 +4,7 @@ DB_PASSWORD=change-me
 # HMAC-SHA512 keys: at least 64 bytes each, e.g. `openssl rand -hex 64`
 JWT_ACCESS_SECRET=change-me
 JWT_REFRESH_SECRET=change-me
+# AES-256 key for stored connection passwords: `openssl rand -base64 32`
+CREDENTIALS_KEY=change-me
+# Lets connection tests reach localhost and private networks; local development only
+app.connections.allow-private-hosts=true

@@ -130,15 +130,7 @@ public class DiagramService {
      * so searching "100%" matches the literal text. No search text matches every name.
      */
     static String toNamePattern(String query) {
-        if (query == null || query.isBlank()) {
-            return "%";
-        }
-        String text = query.trim().toLowerCase();
-        if (text.length() > MAX_QUERY_LENGTH) {
-            text = text.substring(0, MAX_QUERY_LENGTH);
-        }
-        String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-        return "%" + escaped + "%";
+        return GeneralUtils.toContainsPattern(query, MAX_QUERY_LENGTH);
     }
 
     /**

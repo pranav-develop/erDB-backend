@@ -68,6 +68,22 @@ public class GeneralUtils {
         return email != null && p.matcher(email).matches();
     }
 
+    /**
+     * Case-insensitive "contains" LIKE pattern (use with ESCAPE '\\'). LIKE wildcards in the text are
+     * escaped, so searching "100%" matches the literal text. No text matches everything.
+     */
+    public static String toContainsPattern(String text, int maxLength) {
+        if (text == null || text.isBlank()) {
+            return "%";
+        }
+        String trimmed = text.trim().toLowerCase();
+        if (trimmed.length() > maxLength) {
+            trimmed = trimmed.substring(0, maxLength);
+        }
+        String escaped = trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return "%" + escaped + "%";
+    }
+
     public static String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase();
     }
