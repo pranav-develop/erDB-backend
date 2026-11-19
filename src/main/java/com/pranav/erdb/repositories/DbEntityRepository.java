@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -28,7 +29,7 @@ public interface DbEntityRepository extends JpaRepository<DbEntity, String> {
      */
     @Query(value = "select new com.pranav.erdb.dto.entity.EntitySummaryDTO("
             + "e.id, e.schemaName, e.name, d.id, d.name, d.environment, e.origin, "
-            + "(select count(c) from DbEntityColumn c where c.entity = e), e.updatedAt) " + SUMMARY_FILTER,
+            + "(select count(c) from DbEntityColumn c where c.entity = e), e.missingSince, e.updatedAt) " + SUMMARY_FILTER,
             countQuery = "select count(e) " + SUMMARY_FILTER)
     Page<EntitySummaryDTO> findSummaries(@Param("organizationId") String organizationId,
                                          @Param("databaseId") String databaseId,
@@ -37,4 +38,6 @@ public interface DbEntityRepository extends JpaRepository<DbEntity, String> {
                                          Pageable pageable);
 
     Optional<DbEntity> findByIdAndDatabase_Organization_Id(String id, String organizationId);
+
+    List<DbEntity> findAllByDatabase_Id(String databaseId);
 }

@@ -15,7 +15,8 @@ import java.util.Optional;
  * Set {@code app.connections.allow-private-hosts=true} for local development.
  * <p>
  * The host is resolved here and again by the driver, so a DNS record that changes in between
- * isn't caught; acceptable while connections are only tested, revisit before running queries.
+ * isn't caught; acceptable while connections only test logins and read table structure,
+ * revisit before running queries.
  */
 @Component
 public class HostGuard {

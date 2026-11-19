@@ -25,5 +25,7 @@ public class EntitySummaryDTO {
     private String environment;
     private EntityOrigin origin;
     private long columnCount;
+    /** When a sync first didn't find the table; null while it exists */
+    private Timestamp missingSince;
     private Timestamp updatedAt;
 }

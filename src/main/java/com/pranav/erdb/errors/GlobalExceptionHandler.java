@@ -41,6 +41,18 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(APIResponse.build(null, true, e.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<APIResponse<Void>> handleConflictException(ConflictException e) {
+        log.warn("Request conflicts with current state: {}", e.getMessage());
+        return new ResponseEntity<>(APIResponse.build(null, true, e.getMessage()), HttpStatus.CONFLICT);
+    }
+
+    @ExceptionHandler(RemoteDatabaseException.class)
+    public ResponseEntity<APIResponse<Void>> handleRemoteDatabaseException(RemoteDatabaseException e) {
+        log.warn("Connected database couldn't be read: {}", e.getMessage());
+        return new ResponseEntity<>(APIResponse.build(null, true, e.getMessage()), HttpStatus.BAD_GATEWAY);
+    }
+
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<APIResponse<Void>> handleEntityNotFoundException(EntityNotFoundException e) {
         log.warn("Entity not found: {}", e.getMessage());

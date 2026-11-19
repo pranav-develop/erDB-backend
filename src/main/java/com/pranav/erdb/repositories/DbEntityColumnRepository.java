@@ -10,4 +10,6 @@ import java.util.List;
 public interface DbEntityColumnRepository extends JpaRepository<DbEntityColumn, String> {
 
     List<DbEntityColumn> findAllByEntity_IdOrderByPosition(String entityId);
+
+    List<DbEntityColumn> findAllByEntity_Database_Id(String databaseId);
 }

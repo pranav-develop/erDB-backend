@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+import java.sql.Timestamp;
+
 /**
  * A table of a {@link Database}, called an "entity" in the UI. Prefixed to avoid confusion with JPA's @Entity.
  * Columns are loaded separately ({@link DbEntityColumn}) so lists never pull them in.
@@ -34,4 +36,7 @@ public class DbEntity extends BaseEntity {
     @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private EntityOrigin origin;
+
+    /** When a sync first didn't find this entity's table; null while the table exists */
+    private Timestamp missingSince;
 }

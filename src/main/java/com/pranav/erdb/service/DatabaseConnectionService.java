@@ -11,6 +11,7 @@ import com.pranav.erdb.dto.connection.SaveConnectionDTO;
 import com.pranav.erdb.entity.Database;
 import com.pranav.erdb.entity.DatabaseConnection;
 import com.pranav.erdb.entity.enums.SslMode;
+import com.pranav.erdb.errors.RemoteDatabaseException;
 import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.model.UserContext;
 import com.pranav.erdb.repositories.DatabaseConnectionRepository;
@@ -142,6 +143,25 @@ public class DatabaseConnectionService {
             log.info("Connection details for database {} changed during a test; result not recorded", databaseId);
         }
         return toDTO(result);
+    }
+
+    /**
+     * The saved details with the password decrypted, for reading the database's structure.
+     *
+     * @throws EntityNotFoundException  if no details are saved
+     * @throws RemoteDatabaseException if the password can't be read or the host isn't allowed
+     */
+    public ConnectionDetails getUsableDetails(String databaseId) {
+        DatabaseConnection connection = databaseConnectionRepository.findById(databaseId)
+                .orElseThrow(() -> new EntityNotFoundException("Connection not set up"));
+        String password = decryptPassword(connection)
+                .orElseThrow(() -> new RemoteDatabaseException(UNREADABLE_PASSWORD));
+        Optional<String> hostProblem = hostGuard.check(connection.getHost());
+        if (hostProblem.isPresent()) {
+            throw new RemoteDatabaseException(hostProblem.get());
+        }
+        return new ConnectionDetails(connection.getHost(), connection.getPort(), connection.getDatabaseName(),
+                connection.getUsername(), password, connection.getSslMode());
     }
 
     private ConnectionTestResult runTest(Database database, ConnectionDetails details) {

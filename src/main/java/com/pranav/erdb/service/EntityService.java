@@ -74,6 +74,7 @@ public class EntityService {
                 .databaseName(database.getName())
                 .environment(database.getEnvironment())
                 .origin(entity.getOrigin())
+                .missingSince(entity.getMissingSince())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .columns(dbEntityColumnRepository.findAllByEntity_IdOrderByPosition(entityId).stream()
