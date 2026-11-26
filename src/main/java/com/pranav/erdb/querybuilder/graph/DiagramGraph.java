@@ -12,7 +12,7 @@ import java.util.*;
  */
 public final class DiagramGraph {
 
-    /** Nodes whose output carries rows of data (Attributes only describe an Entity) */
+    /** Nodes whose output carries rows of data (Aggregates only describe a result column) */
     private static final Set<NodeType> DATA_SOURCE_TYPES = EnumSet.of(NodeType.ENTITY, NodeType.JOIN, NodeType.FILTER);
 
     private final Map<String, GraphNode> nodesById;
@@ -72,21 +72,6 @@ public final class DiagramGraph {
         return sources(nodeId, handle).stream().findFirst();
     }
 
-    /** The entity an attribute is linked to, if any */
-    public Optional<GraphNode> entityOf(String attributeId) {
-        return edges.stream()
-                .filter(edge -> edge.source().equals(attributeId))
-                .map(edge -> nodesById.get(edge.target()))
-                .filter(node -> node.type() == NodeType.ENTITY)
-                .findFirst();
-    }
-
-    public List<GraphNode> attributesOf(String entityId) {
-        return sources(entityId, HandleId.ATTRIBUTES).stream()
-                .filter(node -> node.type() == NodeType.ATTRIBUTE)
-                .toList();
-    }
-
     /**
      * Entities whose rows flow into a node, followed back through Joins and Filters, in the
      * order they are reached
@@ -117,13 +102,6 @@ public final class DiagramGraph {
             }
         }
         return List.copyOf(entities);
-    }
-
-    /** Attributes of the entities whose rows flow into a node */
-    public List<GraphNode> upstreamAttributes(String nodeId) {
-        return upstreamEntities(nodeId).stream()
-                .flatMap(entity -> attributesOf(entity.id()).stream())
-                .toList();
     }
 
     /**

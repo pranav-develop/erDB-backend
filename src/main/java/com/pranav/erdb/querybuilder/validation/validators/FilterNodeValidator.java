@@ -4,6 +4,7 @@ import com.pranav.erdb.querybuilder.graph.DiagramGraph;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.HandleId;
 import com.pranav.erdb.querybuilder.graph.NodeType;
+import com.pranav.erdb.querybuilder.graph.data.ColumnRefData;
 import com.pranav.erdb.querybuilder.graph.data.FilterConditionData;
 import com.pranav.erdb.querybuilder.graph.data.FilterNodeData;
 import com.pranav.erdb.querybuilder.graph.data.FilterOperator;
@@ -18,7 +19,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Component
 public class FilterNodeValidator implements NodeValidator {
@@ -43,26 +43,23 @@ public class FilterNodeValidator implements NodeValidator {
             issues.add("Choose whether rows match all or any conditions");
         }
 
-        Set<String> availableAttributeIds = graph.upstreamAttributes(node.id()).stream()
-                .map(GraphNode::id)
-                .collect(Collectors.toSet());
+        Set<ColumnRefData> available = Set.copyOf(context.catalog().upstreamColumns(node.id(), graph));
         List<FilterConditionData> conditions = data.conditions();
         for (int index = 0; index < conditions.size(); index++) {
-            checkCondition(conditions.get(index), "Condition " + (index + 1) + ": ",
-                    availableAttributeIds, context, issues);
+            checkCondition(conditions.get(index), "Condition " + (index + 1) + ": ", available, context, issues);
         }
         return issues.toList();
     }
 
-    private void checkCondition(FilterConditionData condition, String prefix, Set<String> availableAttributeIds,
+    private void checkCondition(FilterConditionData condition, String prefix, Set<ColumnRefData> available,
                                 ValidationContext context, ValidationContext.Issues issues) {
-        if (condition.attributeId() == null || condition.attributeId().isBlank()) {
-            issues.add(prefix + "choose a column");
-            return;
-        }
-        Optional<GraphNode> attribute = context.graph().node(condition.attributeId());
-        if (attribute.isEmpty() || !availableAttributeIds.contains(condition.attributeId())) {
-            issues.add(prefix + "the column isn't available from this filter's input");
+        Optional<ValidationContext.ColumnProblem> problem = context.columnProblem(condition.column(), available);
+        if (problem.isPresent()) {
+            issues.add(prefix + switch (problem.get()) {
+                case NOT_CHOSEN -> "choose a column";
+                case NO_LONGER_EXISTS -> context.columnLabel(condition.column()) + " no longer exists";
+                case NOT_AVAILABLE -> "the column isn't available from this filter's input";
+            });
             return;
         }
         Optional<FilterOperator> operator = Arrays.stream(FilterOperator.values())
@@ -77,7 +74,7 @@ public class FilterNodeValidator implements NodeValidator {
         }
 
         String value = condition.value() == null ? "" : condition.value().trim();
-        ValueKind kind = context.valueKind(attribute.get());
+        ValueKind kind = context.valueKind(condition.column());
         if (operator.get() == FilterOperator.CONTAINS && kind != ValueKind.TEXT) {
             issues.add(prefix + "\"contains\" only works on text columns");
         } else if (value.isEmpty()) {

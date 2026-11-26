@@ -6,6 +6,7 @@ import com.pranav.erdb.dto.entity.EntitySort;
 import com.pranav.erdb.dto.entity.EntitySummaryDTO;
 import com.pranav.erdb.entity.Database;
 import com.pranav.erdb.entity.DbEntity;
+import com.pranav.erdb.entity.DbEntityColumn;
 import com.pranav.erdb.entity.enums.EntityOrigin;
 import com.pranav.erdb.model.UserContext;
 import com.pranav.erdb.repositories.DatabaseRepository;
@@ -18,6 +19,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Read access to the entities (tables) of an organization's databases.
@@ -64,8 +70,29 @@ public class EntityService {
         organizationAccessService.getOrganizationForMember(organizationId, userContext);
         DbEntity entity = dbEntityRepository.findByIdAndDatabase_Organization_Id(entityId, organizationId)
                 .orElseThrow(() -> new EntityNotFoundException("Entity not found"));
-        Database database = entity.getDatabase();
+        return toDTO(entity, entity.getDatabase(), dbEntityColumnRepository.findAllByEntity_IdOrderByPosition(entityId));
+    }
 
+    /**
+     * Every entity of a database with its columns, by schema and name: what a diagram's Entity
+     * nodes can pick from, and what the entities diagram draws.
+     */
+    @Transactional(readOnly = true)
+    public List<EntityDTO> getDatabaseCatalog(String organizationId, String databaseId, UserContext userContext) {
+        organizationAccessService.getOrganizationForMember(organizationId, userContext);
+        Database database = databaseRepository.findByIdAndOrganization_Id(databaseId, organizationId)
+                .orElseThrow(() -> new EntityNotFoundException("Database not found"));
+        Map<String, List<DbEntityColumn>> columnsByEntityId = dbEntityColumnRepository
+                .findAllByEntity_Database_Id(databaseId).stream()
+                .sorted(Comparator.comparingInt(DbEntityColumn::getPosition))
+                .collect(Collectors.groupingBy(column -> column.getEntity().getId()));
+        return dbEntityRepository.findAllByDatabase_Id(databaseId).stream()
+                .sorted(Comparator.comparing(DbEntity::getSchemaName).thenComparing(DbEntity::getName))
+                .map(entity -> toDTO(entity, database, columnsByEntityId.getOrDefault(entity.getId(), List.of())))
+                .toList();
+    }
+
+    private static EntityDTO toDTO(DbEntity entity, Database database, List<DbEntityColumn> columns) {
         return EntityDTO.builder()
                 .id(entity.getId())
                 .schemaName(entity.getSchemaName())
@@ -77,7 +104,7 @@ public class EntityService {
                 .missingSince(entity.getMissingSince())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
-                .columns(dbEntityColumnRepository.findAllByEntity_IdOrderByPosition(entityId).stream()
+                .columns(columns.stream()
                         .map(column -> new EntityColumnDTO(column.getName(), column.getDataType(),
                                 column.isNullable(), column.isPrimaryKey(), column.getPosition()))
                         .toList())

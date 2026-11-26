@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pranav.erdb.entity.enums.DiagramType;
+import com.pranav.erdb.querybuilder.catalog.EntityCatalog;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -30,14 +31,20 @@ public class QueryFingerprint {
         this.objectMapper = objectMapper;
     }
 
-    public String of(DiagramType type, JsonNode content) {
+    /**
+     * @param catalog the entities a VISUAL diagram's Entity nodes pick, so a sync that changes
+     *                their columns changes the fingerprint; ignored for QUERY diagrams
+     */
+    public String of(DiagramType type, JsonNode content, EntityCatalog catalog) {
         if (type == DiagramType.QUERY) {
             return sha256("sql:" + content.path("sql").asText("").trim());
         }
-        return sha256(canonical(queryRelevantPart(content)));
+        ObjectNode relevant = queryRelevantPart(content);
+        relevant.set("entities", objectMapper.valueToTree(catalog.entities()));
+        return sha256(canonical(relevant));
     }
 
-    private JsonNode queryRelevantPart(JsonNode content) {
+    private ObjectNode queryRelevantPart(JsonNode content) {
         Map<String, NodeType> typesById = new HashMap<>();
         List<ObjectNode> nodes = new ArrayList<>();
         for (JsonNode node : content.path("nodes")) {

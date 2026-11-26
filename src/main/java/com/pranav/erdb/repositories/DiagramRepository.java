@@ -18,8 +18,9 @@ public interface DiagramRepository extends JpaRepository<Diagram, String> {
      * @param namePattern lower-case LIKE pattern with '\' as escape character; "%" matches every name
      */
     @Query(value = "select new com.pranav.erdb.dto.diagram.DiagramSummaryDTO("
-            + "d.id, d.name, d.description, d.type, u.name, d.createdAt, d.updatedAt, d.queryStatus) "
-            + "from Diagram d join d.createdBy u "
+            + "d.id, d.name, d.description, d.type, u.name, d.createdAt, d.updatedAt, d.queryStatus, "
+            + "db.id, db.name) "
+            + "from Diagram d join d.createdBy u left join d.database db "
             + "where d.organization.id = :organizationId "
             + "and lower(d.name) like :namePattern escape '\\'",
             countQuery = "select count(d) from Diagram d where d.organization.id = :organizationId "

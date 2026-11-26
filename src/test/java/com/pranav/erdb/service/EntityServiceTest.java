@@ -121,4 +121,32 @@ class EntityServiceTest {
         assertThrows(EntityNotFoundException.class, () -> entityService.getEntity(ORG_ID, "e-1", userContext));
         verifyNoInteractions(dbEntityRepository, databaseRepository);
     }
+
+    @Test
+    void catalog_listsEntitiesBySchemaAndNameWithColumnsInOrder() {
+        Database database = Database.builder().id("db-1").name("Main DB").environment("Production").build();
+        DbEntity orders = DbEntity.builder().id("e1").database(database).schemaName("public").name("orders")
+                .origin(EntityOrigin.EXISTING).build();
+        DbEntity audit = DbEntity.builder().id("e2").database(database).schemaName("audit").name("log")
+                .origin(EntityOrigin.EXISTING).build();
+        when(databaseRepository.findByIdAndOrganization_Id("db-1", ORG_ID)).thenReturn(Optional.of(database));
+        when(dbEntityRepository.findAllByDatabase_Id("db-1")).thenReturn(List.of(orders, audit));
+        when(dbEntityColumnRepository.findAllByEntity_Database_Id("db-1")).thenReturn(List.of(
+                DbEntityColumn.builder().entity(orders).name("total").dataType("numeric").position(2).build(),
+                DbEntityColumn.builder().entity(orders).name("id").dataType("integer").position(1).build()));
+
+        List<EntityDTO> catalog = entityService.getDatabaseCatalog(ORG_ID, "db-1", userContext);
+
+        assertEquals(List.of("log", "orders"), catalog.stream().map(EntityDTO::getName).toList());
+        assertEquals(List.of(), catalog.get(0).getColumns());
+        assertEquals(List.of("id", "total"), catalog.get(1).getColumns().stream().map(c -> c.name()).toList());
+    }
+
+    @Test
+    void catalog_databaseOfAnotherOrganizationIsNotFound() {
+        when(databaseRepository.findByIdAndOrganization_Id("db-x", ORG_ID)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> entityService.getDatabaseCatalog(ORG_ID, "db-x", userContext));
+        verifyNoInteractions(dbEntityRepository);
+    }
 }

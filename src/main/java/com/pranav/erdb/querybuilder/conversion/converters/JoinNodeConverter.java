@@ -8,7 +8,6 @@ import com.pranav.erdb.querybuilder.graph.NodeType;
 import com.pranav.erdb.querybuilder.graph.data.JoinNodeData;
 import com.pranav.erdb.querybuilder.ir.JoinClause;
 import com.pranav.erdb.querybuilder.ir.JoinType;
-import com.pranav.erdb.querybuilder.ir.TableRef;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,8 +30,8 @@ public class JoinNodeConverter implements NodeConverter {
         context.convert(left);
         context.addJoin(new JoinClause(
                 JoinType.valueOf(data.joinType()),
-                new TableRef(right.name()),
-                context.column(data.leftAttributeId()),
-                context.column(data.rightAttributeId())));
+                context.table(right),
+                context.column(data.leftColumn()),
+                context.column(data.rightColumn())));
     }
 }

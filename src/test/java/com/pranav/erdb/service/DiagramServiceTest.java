@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pranav.erdb.dto.diagram.SaveDiagramDTO;
 import com.pranav.erdb.dto.diagram.DiagramDTO;
 import com.pranav.erdb.dto.diagram.DiagramSort;
+import com.pranav.erdb.entity.Database;
 import com.pranav.erdb.entity.Diagram;
 import com.pranav.erdb.entity.DiagramContent;
 import com.pranav.erdb.entity.Organization;
@@ -15,6 +16,7 @@ import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.mapper.DiagramMapper;
 import com.pranav.erdb.mapper.DiagramMapperImpl;
 import com.pranav.erdb.model.UserContext;
+import com.pranav.erdb.repositories.DatabaseRepository;
 import com.pranav.erdb.repositories.DiagramContentRepository;
 import com.pranav.erdb.repositories.DiagramRepository;
 import com.pranav.erdb.repositories.OrganizationRepository;
@@ -69,6 +71,8 @@ class DiagramServiceTest {
     private DataValidatorFactory dataValidatorFactory;
     @Mock
     private DiagramQueryService diagramQueryService;
+    @Mock
+    private DatabaseRepository databaseRepository;
 
     @InjectMocks
     private DiagramService diagramService;
@@ -77,9 +81,11 @@ class DiagramServiceTest {
     void create_savesDiagramAndContentWithServerSideOrganizationAndCreator() throws Exception {
         SaveDiagramDTO dto = objectMapper.readValue("""
                 {"id":"client-id","organizationId":"other-org","createdBy":"someone",
-                 "name":"  Orders  ","description":"  ","content":{"nodes":[],"edges":[]}}
+                 "name":"  Orders  ","description":"  ","databaseId":"db-1","content":{"nodes":[],"edges":[]}}
                 """, SaveDiagramDTO.class);
         Organization organization = Organization.builder().id(ORG_ID).build();
+        Database database = Database.builder().id("db-1").name("Main DB").build();
+        when(databaseRepository.findByIdAndOrganization_Id("db-1", ORG_ID)).thenReturn(Optional.of(database));
         User user = User.builder().name("John Doe").build();
         givenMember(true);
         givenValidator();
@@ -100,6 +106,8 @@ class DiagramServiceTest {
         assertNull(result.getDescription());
         assertEquals(DiagramType.VISUAL, result.getType());
         assertEquals("John Doe", result.getCreatedByName());
+        assertEquals("db-1", result.getDatabaseId());
+        assertEquals("Main DB", result.getDatabaseName());
         assertTrue(result.getContent().path("nodes").isArray());
 
         ArgumentCaptor<Diagram> diagramCaptor = ArgumentCaptor.forClass(Diagram.class);
@@ -112,6 +120,25 @@ class DiagramServiceTest {
         verify(diagramQueryService).refreshQuery(diagramCaptor.getValue(), contentCaptor.getValue());
         verify(diagramRepository).flush();
         assertSame(diagramCaptor.getValue(), contentCaptor.getValue().getDiagram());
+    }
+
+    @Test
+    void create_visualDiagramNeedsADatabaseOfTheOrganization() {
+        givenMember(true);
+        givenValidator();
+        when(organizationRepository.getReferenceById(ORG_ID)).thenReturn(Organization.builder().id(ORG_ID).build());
+        when(databaseRepository.findByIdAndOrganization_Id("other-db", ORG_ID)).thenReturn(Optional.empty());
+
+        for (String databaseId : new String[]{null, "other-db"}) {
+            ObjectNode content = objectMapper.createObjectNode();
+            content.putArray("nodes");
+            content.putArray("edges");
+            assertThrows(ValidationException.class, () -> diagramService.createDiagram(ORG_ID,
+                    SaveDiagramDTO.builder().name("Orders").databaseId(databaseId).content(content).build(),
+                    userContext));
+        }
+        verify(databaseRepository).findByIdAndOrganization_Id("other-db", ORG_ID);
+        verifyNoInteractions(diagramRepository, diagramContentRepository);
     }
 
     @Test

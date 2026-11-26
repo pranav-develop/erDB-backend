@@ -8,6 +8,7 @@ import com.pranav.erdb.entity.DiagramContent;
 import com.pranav.erdb.entity.DiagramQuery;
 import com.pranav.erdb.entity.enums.DiagramQueryStatus;
 import com.pranav.erdb.entity.enums.DiagramType;
+import com.pranav.erdb.querybuilder.catalog.EntityCatalog;
 import com.pranav.erdb.querybuilder.conversion.QueryBuilder;
 import com.pranav.erdb.querybuilder.dialect.QueryDialect;
 import com.pranav.erdb.querybuilder.dialect.SqlDialect;
@@ -33,7 +34,7 @@ import java.util.stream.Collectors;
 /**
  * Keeps a diagram's stored query in step with its content on every save:
  * <ul>
- *   <li>same query fingerprint as last time: nothing changes</li>
+ *   <li>same query fingerprint as last time (content and the picked entities' columns): nothing changes</li>
  *   <li>QUERY diagram: the user's SQL is the query</li>
  *   <li>no Output node: no query (status NONE)</li>
  *   <li>problems found: status INVALID with the problems; the last valid query is kept</li>
@@ -58,25 +59,33 @@ public class DiagramQueryService {
     private DiagramQueryRepository diagramQueryRepository;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private EntityCatalogService entityCatalogService;
 
     /**
      * Runs inside the save's transaction, so the content and its query change together.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void refreshQuery(Diagram diagram, DiagramContent content) {
-        String fingerprint = queryFingerprint.of(diagram.getType(), content.getContent());
-        if (fingerprint.equals(content.getQueryFingerprint())) {
-            return;
-        }
-        content.setQueryFingerprint(fingerprint);
-
         if (diagram.getType() == DiagramType.QUERY) {
+            String fingerprint = queryFingerprint.of(diagram.getType(), content.getContent(), null);
+            if (fingerprint.equals(content.getQueryFingerprint())) {
+                return;
+            }
+            content.setQueryFingerprint(fingerprint);
             storeQueries(diagram, Map.of(QueryDialect.RAW, content.getContent().path("sql").asText().trim()), fingerprint);
             markValid(diagram, content);
             return;
         }
 
         DiagramGraph graph = DiagramGraph.fromContent(content.getContent(), objectMapper);
+        EntityCatalog catalog = entityCatalogService.forDiagram(diagram.getDatabase(), graph);
+        String fingerprint = queryFingerprint.of(diagram.getType(), content.getContent(), catalog);
+        if (fingerprint.equals(content.getQueryFingerprint())) {
+            return;
+        }
+        content.setQueryFingerprint(fingerprint);
+
         if (graph.nodesOfType(NodeType.OUTPUT).isEmpty()) {
             storeQueries(diagram, Map.of(), fingerprint);
             diagram.setQueryStatus(DiagramQueryStatus.NONE);
@@ -85,7 +94,7 @@ public class DiagramQueryService {
         }
 
         List<NodeIssue> issues = dialects.stream()
-                .flatMap(dialect -> queryValidator.validate(graph, dialect).stream())
+                .flatMap(dialect -> queryValidator.validate(graph, dialect, catalog).stream())
                 .distinct()
                 .toList();
         if (!issues.isEmpty()) {
@@ -97,7 +106,7 @@ public class DiagramQueryService {
 
         Map<QueryDialect, String> sqlByDialect;
         try {
-            SelectQuery query = queryBuilder.build(graph, graph.nodesOfType(NodeType.OUTPUT).get(0));
+            SelectQuery query = queryBuilder.build(graph, graph.nodesOfType(NodeType.OUTPUT).get(0), catalog);
             sqlByDialect = dialects.stream()
                     .collect(Collectors.toMap(SqlDialect::id, dialect -> sqlRenderer.render(query, dialect)));
         } catch (RuntimeException e) {

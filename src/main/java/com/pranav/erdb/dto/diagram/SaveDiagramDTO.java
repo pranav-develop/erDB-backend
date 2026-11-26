@@ -10,8 +10,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * Create and update request. Organization comes from the path and creator from the token,
- * so the body has no id, organization or creator fields. On update, type is ignored:
- * a diagram's type never changes.
+ * so the body has no id, organization or creator fields. On update, type and database are
+ * ignored: they never change.
  */
 @Data
 @Builder
@@ -22,5 +22,7 @@ public class SaveDiagramDTO {
     private String name;
     private String description;
     private DiagramType type;
+    /** Required to create a VISUAL diagram; ignored on update and for QUERY diagrams */
+    private String databaseId;
     private JsonNode content;
 }

@@ -4,6 +4,7 @@ import com.pranav.erdb.querybuilder.graph.DiagramGraph;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.HandleId;
 import com.pranav.erdb.querybuilder.graph.NodeType;
+import com.pranav.erdb.querybuilder.graph.data.ColumnRefData;
 import com.pranav.erdb.querybuilder.graph.data.JoinNodeData;
 import com.pranav.erdb.querybuilder.ir.JoinType;
 import com.pranav.erdb.querybuilder.validation.NodeIssue;
@@ -40,35 +41,25 @@ public class JoinNodeValidator implements NodeValidator {
                     + joinType.get().name().toLowerCase() + " joins");
         }
 
-        Optional<GraphNode> left = checkSide(context, node, HandleId.LEFT, "top", "left", data.leftAttributeId(), issues);
-        Optional<GraphNode> right = checkSide(context, node, HandleId.RIGHT, "bottom", "right", data.rightAttributeId(), issues);
-        // Tables are referenced by name, so two entities with one name would be the same table twice
-        if (left.isPresent() && right.isPresent() && left.get().name().equals(right.get().name())) {
-            issues.add("Join two entities with different names; both are named " + left.get().displayName());
-        }
+        checkSide(context, node, HandleId.LEFT, "top", "left", data.leftColumn(), issues);
+        checkSide(context, node, HandleId.RIGHT, "bottom", "right", data.rightColumn(), issues);
         return issues.toList();
     }
 
-    private Optional<GraphNode> checkSide(ValidationContext context, GraphNode join, String handle, String inputName,
-                                          String side, String attributeId, ValidationContext.Issues issues) {
-        DiagramGraph graph = context.graph();
+    private void checkSide(ValidationContext context, GraphNode join, String handle, String inputName,
+                           String side, ColumnRefData column, ValidationContext.Issues issues) {
         Optional<GraphNode> entity = context.singleInput(join, handle, Set.of(NodeType.ENTITY),
                 "the join's " + inputName + " input", "an entity", issues);
         if (entity.isEmpty()) {
-            return entity;
+            return;
         }
-        if (attributeId == null || attributeId.isBlank()) {
-            issues.add("Choose the " + side + " column to join on");
-            return entity;
-        }
-        boolean belongsToEntity = graph.node(attributeId)
-                .filter(attribute -> attribute.type() == NodeType.ATTRIBUTE)
-                .flatMap(attribute -> graph.entityOf(attribute.id()))
-                .filter(owner -> owner.id().equals(entity.get().id()))
-                .isPresent();
-        if (!belongsToEntity) {
-            issues.add("The " + side + " column must be an attribute of " + entity.get().displayName());
-        }
-        return entity;
+        DiagramGraph graph = context.graph();
+        List<ColumnRefData> available = context.catalog().columnsOf(entity.get(), graph);
+        context.columnProblem(column, available).ifPresent(problem -> issues.add(switch (problem) {
+            case NOT_CHOSEN -> "Choose the " + side + " column to join on";
+            case NO_LONGER_EXISTS -> context.columnLabel(column) + " no longer exists; choose another " + side + " column";
+            case NOT_AVAILABLE -> "The " + side + " column must be a column of "
+                    + context.catalog().entityName(entity.get(), graph);
+        }));
     }
 }

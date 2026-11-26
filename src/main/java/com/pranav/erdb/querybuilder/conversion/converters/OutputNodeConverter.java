@@ -5,6 +5,7 @@ import com.pranav.erdb.querybuilder.conversion.QueryBuildContext;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.HandleId;
 import com.pranav.erdb.querybuilder.graph.NodeType;
+import com.pranav.erdb.querybuilder.graph.data.ColumnRefData;
 import com.pranav.erdb.querybuilder.graph.data.OutputNodeData;
 import com.pranav.erdb.querybuilder.ir.SelectItem;
 import org.springframework.stereotype.Component;
@@ -30,20 +31,20 @@ public class OutputNodeConverter implements NodeConverter {
 
         OutputNodeData data = context.graph().data(node, OutputNodeData.class);
         List<GraphNode> aggregates = context.graph().sources(node.id(), HandleId.AGGREGATES);
-        boolean isGrouped = !aggregates.isEmpty() || !data.groupByIds().isEmpty();
+        boolean isGrouped = !aggregates.isEmpty() || !data.groupBy().isEmpty();
 
-        List<String> columnIds;
-        if (!data.columnIds().isEmpty()) {
-            columnIds = data.columnIds();
+        List<ColumnRefData> columns;
+        if (!data.columns().isEmpty()) {
+            columns = data.columns();
         } else if (isGrouped) {
-            columnIds = data.groupByIds();
+            columns = data.groupBy();
         } else {
-            columnIds = context.graph().upstreamAttributes(node.id()).stream().map(GraphNode::id).toList();
+            columns = context.catalog().upstreamColumns(node.id(), context.graph());
         }
-        columnIds.forEach(id -> context.addSelect(new SelectItem.Column(context.column(id))));
+        columns.forEach(column -> context.addSelect(new SelectItem.Column(context.column(column))));
 
         aggregates.forEach(context::convert);
-        data.groupByIds().forEach(id -> context.addGroupBy(context.column(id)));
+        data.groupBy().forEach(column -> context.addGroupBy(context.column(column)));
         context.setLimit(data.limit());
     }
 }

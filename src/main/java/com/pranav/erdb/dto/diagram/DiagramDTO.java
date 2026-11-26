@@ -26,6 +26,9 @@ public class DiagramDTO {
     private Timestamp createdAt;
     private Timestamp updatedAt;
     private DiagramQueryStatus queryStatus;
+    /** Where the entities come from; null for QUERY diagrams */
+    private String databaseId;
+    private String databaseName;
     /** Problems in the current content; empty unless queryStatus is INVALID */
     private List<NodeIssue> validationErrors;
     /** Last valid query per dialect; kept while the current content is INVALID */

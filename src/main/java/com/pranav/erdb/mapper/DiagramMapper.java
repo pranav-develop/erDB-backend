@@ -10,6 +10,8 @@ import org.mapstruct.Mapping;
 public interface DiagramMapper {
 
     @Mapping(target = "createdByName", source = "diagram.createdBy.name")
+    @Mapping(target = "databaseId", source = "diagram.database.id")
+    @Mapping(target = "databaseName", source = "diagram.database.name")
     @Mapping(target = "content", source = "content")
     @Mapping(target = "validationErrors", ignore = true)
     @Mapping(target = "queries", ignore = true)

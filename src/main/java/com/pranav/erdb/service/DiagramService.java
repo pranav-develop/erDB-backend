@@ -5,6 +5,7 @@ import com.pranav.erdb.dto.diagram.SaveDiagramDTO;
 import com.pranav.erdb.dto.diagram.DiagramDTO;
 import com.pranav.erdb.dto.diagram.DiagramSort;
 import com.pranav.erdb.dto.diagram.DiagramSummaryDTO;
+import com.pranav.erdb.entity.Database;
 import com.pranav.erdb.entity.Diagram;
 import com.pranav.erdb.entity.DiagramContent;
 import com.pranav.erdb.entity.Organization;
@@ -12,6 +13,7 @@ import com.pranav.erdb.entity.enums.DiagramType;
 import com.pranav.erdb.errors.ValidationException;
 import com.pranav.erdb.mapper.DiagramMapper;
 import com.pranav.erdb.model.UserContext;
+import com.pranav.erdb.repositories.DatabaseRepository;
 import com.pranav.erdb.repositories.DiagramContentRepository;
 import com.pranav.erdb.repositories.DiagramRepository;
 import com.pranav.erdb.repositories.OrganizationRepository;
@@ -27,6 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
+import java.util.List;
+import java.util.Optional;
 
 @Service
 public class DiagramService {
@@ -51,6 +55,8 @@ public class DiagramService {
     private DataValidatorFactory dataValidatorFactory;
     @Autowired
     private DiagramQueryService diagramQueryService;
+    @Autowired
+    private DatabaseRepository databaseRepository;
 
     @Transactional
     public DiagramDTO createDiagram(String organizationId, SaveDiagramDTO saveDiagramDTO, UserContext userContext) throws ValidationException {
@@ -60,12 +66,16 @@ public class DiagramService {
             saveDiagramDTO.setType(DiagramType.VISUAL);
         }
         validate(saveDiagramDTO, "Validation Error while creating diagram");
+        Database database = saveDiagramDTO.getType() == DiagramType.VISUAL
+                ? getDatabaseForNewDiagram(organizationId, saveDiagramDTO.getDatabaseId())
+                : null;
 
         Diagram diagram = diagramRepository.save(Diagram.builder()
                 .name(saveDiagramDTO.getName().trim())
                 .description(normalizeDescription(saveDiagramDTO.getDescription()))
                 .type(saveDiagramDTO.getType())
                 .organization(organization)
+                .database(database)
                 .createdBy(userService.getUserById(userContext.getUserId()))
                 .build());
         DiagramContent diagramContent = diagramContentRepository.save(DiagramContent.builder()
@@ -149,6 +159,24 @@ public class DiagramService {
     private Diagram getDiagramInOrganization(String diagramId, String organizationId) {
         return diagramRepository.findByIdAndOrganization_Id(diagramId, organizationId)
                 .orElseThrow(() -> new EntityNotFoundException("Diagram not found"));
+    }
+
+    /**
+     * A database of another organization is reported like a missing one.
+     */
+    private Database getDatabaseForNewDiagram(String organizationId, String databaseId) throws ValidationException {
+        Optional<Database> database = databaseId == null || databaseId.isBlank()
+                ? Optional.empty()
+                : databaseRepository.findByIdAndOrganization_Id(databaseId, organizationId);
+        if (database.isEmpty()) {
+            throw new ValidationException("Validation Error while creating diagram", ValidationResponse.builder()
+                    .messages(List.of(ValidationResponse.ValidationMessage.builder()
+                            .key("databaseId")
+                            .message("Choose a database for this diagram")
+                            .build()))
+                    .build());
+        }
+        return database.get();
     }
 
     private DiagramContent getDiagramContent(String diagramId) {

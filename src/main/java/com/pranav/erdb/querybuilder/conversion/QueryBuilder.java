@@ -1,5 +1,6 @@
 package com.pranav.erdb.querybuilder.conversion;
 
+import com.pranav.erdb.querybuilder.catalog.EntityCatalog;
 import com.pranav.erdb.querybuilder.graph.DiagramGraph;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.NodeType;
@@ -22,8 +23,11 @@ public class QueryBuilder {
         converters.forEach(converter -> this.converters.put(converter.supports(), converter));
     }
 
-    public SelectQuery build(DiagramGraph graph, GraphNode output) {
-        QueryBuildContext context = new QueryBuildContext(graph, this::convert);
+    /**
+     * @param catalog the entities the diagram's Entity nodes pick
+     */
+    public SelectQuery build(DiagramGraph graph, GraphNode output, EntityCatalog catalog) {
+        QueryBuildContext context = new QueryBuildContext(graph, catalog, this::convert);
         context.convert(output);
         return context.toQuery();
     }

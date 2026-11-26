@@ -3,7 +3,6 @@ package com.pranav.erdb.querybuilder.conversion.converters;
 import com.pranav.erdb.querybuilder.conversion.NodeConverter;
 import com.pranav.erdb.querybuilder.conversion.QueryBuildContext;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
-import com.pranav.erdb.querybuilder.graph.HandleId;
 import com.pranav.erdb.querybuilder.graph.NodeType;
 import com.pranav.erdb.querybuilder.graph.data.AggregateNodeData;
 import com.pranav.erdb.querybuilder.ir.AggregateFunction;
@@ -24,11 +23,10 @@ public class AggregateNodeConverter implements NodeConverter {
     @Override
     public void convert(GraphNode node, QueryBuildContext context) {
         AggregateNodeData data = context.graph().data(node, AggregateNodeData.class);
-        GraphNode attribute = context.graph().source(node.id(), HandleId.IN).orElseThrow();
         String alias = data.alias() == null || data.alias().isBlank() ? null : data.alias().trim();
         context.addSelect(new SelectItem.Aggregate(
                 AggregateFunction.valueOf(data.aggregateFunction()),
-                context.column(attribute.id()),
+                context.column(data.column()),
                 alias));
     }
 }

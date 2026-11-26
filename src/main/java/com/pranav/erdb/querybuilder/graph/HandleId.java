@@ -5,7 +5,6 @@ package com.pranav.erdb.querybuilder.graph;
  */
 public final class HandleId {
     public static final String OUT = "out";
-    public static final String ATTRIBUTES = "attributes";
     public static final String LEFT = "left";
     public static final String RIGHT = "right";
     public static final String IN = "in";
@@ -19,9 +18,8 @@ public final class HandleId {
      */
     public static String defaultInput(NodeType type) {
         return switch (type) {
-            case ENTITY -> ATTRIBUTES;
             case JOIN -> LEFT;
-            case FILTER, AGGREGATE, OUTPUT -> IN;
+            case FILTER, OUTPUT -> IN;
             default -> null;
         };
     }

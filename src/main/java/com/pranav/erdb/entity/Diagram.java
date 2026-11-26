@@ -43,4 +43,8 @@ public class Diagram extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private User createdBy;
+
+    /** Where a VISUAL diagram's entities come from; set on create, never changed. Null for QUERY diagrams */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Database database;
 }

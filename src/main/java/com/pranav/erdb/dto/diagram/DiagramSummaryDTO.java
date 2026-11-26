@@ -26,4 +26,7 @@ public class DiagramSummaryDTO {
     private Timestamp createdAt;
     private Timestamp updatedAt;
     private DiagramQueryStatus queryStatus;
+    /** Null for QUERY diagrams */
+    private String databaseId;
+    private String databaseName;
 }

@@ -5,7 +5,6 @@ import com.pranav.erdb.querybuilder.conversion.QueryBuildContext;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.HandleId;
 import com.pranav.erdb.querybuilder.graph.NodeType;
-import com.pranav.erdb.querybuilder.graph.data.AttributeNodeData;
 import com.pranav.erdb.querybuilder.graph.data.FilterConditionData;
 import com.pranav.erdb.querybuilder.graph.data.FilterNodeData;
 import com.pranav.erdb.querybuilder.graph.data.FilterOperator;
@@ -44,7 +43,7 @@ public class FilterNodeConverter implements NodeConverter {
     }
 
     private Condition toCondition(FilterConditionData condition, QueryBuildContext context) {
-        ColumnRef column = context.column(condition.attributeId());
+        ColumnRef column = context.column(condition.column());
         FilterOperator operator = FilterOperator.valueOf(condition.operator());
         return switch (operator) {
             case IS_EMPTY -> new Condition.NullCheck(column, true);
@@ -57,9 +56,8 @@ public class FilterNodeConverter implements NodeConverter {
 
     /** Typed from the column, so the dialect writes numbers and booleans unquoted */
     private Literal literal(FilterConditionData condition, QueryBuildContext context) {
-        GraphNode attribute = context.graph().node(condition.attributeId()).orElseThrow();
         String value = condition.value();
-        return switch (context.graph().data(attribute, AttributeNodeData.class).valueKind()) {
+        return switch (context.catalog().resolve(condition.column(), context.graph()).orElseThrow().valueKind()) {
             case NUMBER -> new Literal.Number(new BigDecimal(value.trim()));
             case BOOLEAN -> new Literal.Bool(Boolean.parseBoolean(value.trim()));
             case TEXT -> new Literal.Text(value);

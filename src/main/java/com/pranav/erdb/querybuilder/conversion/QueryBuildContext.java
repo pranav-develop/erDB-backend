@@ -1,7 +1,11 @@
 package com.pranav.erdb.querybuilder.conversion;
 
+import com.pranav.erdb.querybuilder.catalog.CatalogEntity;
+import com.pranav.erdb.querybuilder.catalog.EntityCatalog;
 import com.pranav.erdb.querybuilder.graph.DiagramGraph;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
+import com.pranav.erdb.querybuilder.graph.data.ColumnRefData;
+import com.pranav.erdb.querybuilder.graph.data.EntityNodeData;
 import com.pranav.erdb.querybuilder.ir.*;
 
 import java.util.ArrayList;
@@ -14,6 +18,7 @@ import java.util.function.BiConsumer;
 public final class QueryBuildContext {
 
     private final DiagramGraph graph;
+    private final EntityCatalog catalog;
     private final BiConsumer<GraphNode, QueryBuildContext> dispatcher;
 
     private TableRef from;
@@ -23,8 +28,9 @@ public final class QueryBuildContext {
     private final List<ColumnRef> groupBy = new ArrayList<>();
     private Integer limit;
 
-    QueryBuildContext(DiagramGraph graph, BiConsumer<GraphNode, QueryBuildContext> dispatcher) {
+    QueryBuildContext(DiagramGraph graph, EntityCatalog catalog, BiConsumer<GraphNode, QueryBuildContext> dispatcher) {
         this.graph = graph;
+        this.catalog = catalog;
         this.dispatcher = dispatcher;
     }
 
@@ -37,13 +43,31 @@ public final class QueryBuildContext {
         dispatcher.accept(node, this);
     }
 
-    /** Column of an Attribute node: its entity's name as the table, its own name as the column */
-    public ColumnRef column(String attributeId) {
-        GraphNode attribute = graph.node(attributeId)
-                .orElseThrow(() -> new IllegalStateException("Unknown attribute " + attributeId));
-        GraphNode entity = graph.entityOf(attributeId)
-                .orElseThrow(() -> new IllegalStateException("Attribute " + attributeId + " has no entity"));
-        return new ColumnRef(entity.name(), attribute.name());
+    public EntityCatalog catalog() {
+        return catalog;
+    }
+
+    /** The table of the entity an Entity node picks, with the node's alias */
+    public TableRef table(GraphNode entityNode) {
+        CatalogEntity entity = entity(entityNode);
+        return new TableRef(entity.schemaName(), entity.name(), alias(entityNode));
+    }
+
+    /** A chosen column, qualified with its Entity node's alias or its entity's schema and table */
+    public ColumnRef column(ColumnRefData ref) {
+        GraphNode entityNode = graph.node(ref.nodeId())
+                .orElseThrow(() -> new IllegalStateException("Unknown node " + ref.nodeId()));
+        CatalogEntity entity = entity(entityNode);
+        return new ColumnRef(entity.schemaName(), entity.name(), alias(entityNode), ref.column());
+    }
+
+    private String alias(GraphNode entityNode) {
+        return graph.data(entityNode, EntityNodeData.class).aliasOrNull();
+    }
+
+    private CatalogEntity entity(GraphNode entityNode) {
+        return catalog.entityOf(entityNode, graph)
+                .orElseThrow(() -> new IllegalStateException("Node " + entityNode.id() + " picks no known entity"));
     }
 
     public void setFrom(TableRef table) {

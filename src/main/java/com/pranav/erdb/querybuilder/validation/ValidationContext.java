@@ -1,32 +1,58 @@
 package com.pranav.erdb.querybuilder.validation;
 
+import com.pranav.erdb.querybuilder.catalog.EntityCatalog;
 import com.pranav.erdb.querybuilder.dialect.SqlDialect;
 import com.pranav.erdb.querybuilder.graph.DiagramGraph;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.NodeType;
-import com.pranav.erdb.querybuilder.graph.data.AttributeNodeData;
+import com.pranav.erdb.querybuilder.graph.data.ColumnRefData;
 import com.pranav.erdb.querybuilder.graph.data.ValueKind;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /**
  * What a node validator needs: the graph, the Output node the query is built for,
- * and the database the SQL is for (some limits differ per database).
+ * the database the SQL is for (some limits differ per database), and the entities the
+ * diagram's Entity nodes pick.
  */
-public record ValidationContext(DiagramGraph graph, GraphNode output, SqlDialect dialect) {
+public record ValidationContext(DiagramGraph graph, GraphNode output, SqlDialect dialect, EntityCatalog catalog) {
 
-    /** "orders.status", for messages */
-    public String columnLabel(GraphNode attribute) {
-        return graph.entityOf(attribute.id())
-                .map(entity -> entity.displayName() + "." + attribute.displayName())
-                .orElse(attribute.displayName());
+    /** Why a chosen column can't be used */
+    public enum ColumnProblem {
+        NOT_CHOSEN,
+        /** Its entity no longer has a column of that name, e.g. after a sync */
+        NO_LONGER_EXISTS,
+        /** Not one of the columns the node can use */
+        NOT_AVAILABLE
     }
 
-    public ValueKind valueKind(GraphNode attribute) {
-        return graph.data(attribute, AttributeNodeData.class).valueKind();
+    /** "orders.status", for messages */
+    public String columnLabel(ColumnRefData ref) {
+        return catalog.label(ref, graph);
+    }
+
+    /**
+     * @param available the columns the node can choose from
+     * @return why {@code ref} can't be used; empty when it can
+     */
+    public Optional<ColumnProblem> columnProblem(ColumnRefData ref, Collection<ColumnRefData> available) {
+        if (ref == null || ref.nodeId() == null || ref.column() == null || ref.column().isBlank()) {
+            return Optional.of(ColumnProblem.NOT_CHOSEN);
+        }
+        boolean entityKnown = graph.node(ref.nodeId()).flatMap(node -> catalog.entityOf(node, graph)).isPresent();
+        if (entityKnown && catalog.resolve(ref, graph).isEmpty()) {
+            return Optional.of(ColumnProblem.NO_LONGER_EXISTS);
+        }
+        return available.contains(ref) ? Optional.empty() : Optional.of(ColumnProblem.NOT_AVAILABLE);
+    }
+
+    /** Value kind of a column that {@link #columnProblem} accepted */
+    public ValueKind valueKind(ColumnRefData ref) {
+        return catalog.resolve(ref, graph).orElseThrow().valueKind();
     }
 
     public Optional<NodeIssue> checkIdentifier(GraphNode node, String what, String value) {

@@ -2,6 +2,7 @@ package com.pranav.erdb.querybuilder;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pranav.erdb.entity.enums.DiagramType;
+import com.pranav.erdb.querybuilder.catalog.EntityCatalog;
 import com.pranav.erdb.querybuilder.graph.QueryFingerprint;
 import org.junit.jupiter.api.Test;
 
@@ -16,10 +17,16 @@ class QueryFingerprintTest {
 
     private ObjectNode diagram() {
         return new TestDiagram()
-                .entity("orders", "orders")
-                .attribute("o_id", "id", "INTEGER", "orders")
+                .entity("orders", "e-orders")
                 .output("out", "orders", List.of(), List.of(), null)
                 .build();
+    }
+
+    private final EntityCatalog catalog = TestDiagram.catalog(
+            TestDiagram.table("e-orders", "orders", TestDiagram.column("id", "integer")));
+
+    private String of(ObjectNode content) {
+        return fingerprint.of(DiagramType.VISUAL, content, catalog);
     }
 
     @Test
@@ -28,7 +35,7 @@ class QueryFingerprintTest {
         ((ObjectNode) moved.withArray("nodes").get(0).get("position")).put("x", 500);
         ((ObjectNode) moved.withArray("nodes").get(1).get("data")).put("collapsed", true);
 
-        assertEquals(fingerprint.of(DiagramType.VISUAL, diagram()), fingerprint.of(DiagramType.VISUAL, moved));
+        assertEquals(of(diagram()), of(moved));
     }
 
     @Test
@@ -38,15 +45,23 @@ class QueryFingerprintTest {
         var first = nodes.remove(0);
         nodes.add(first);
 
-        assertEquals(fingerprint.of(DiagramType.VISUAL, diagram()), fingerprint.of(DiagramType.VISUAL, reordered));
+        assertEquals(of(diagram()), of(reordered));
     }
 
     @Test
     void changesWhenASettingChanges() {
         ObjectNode renamed = diagram();
-        ((ObjectNode) renamed.withArray("nodes").get(0).get("data")).put("name", "orders_v2");
+        ((ObjectNode) renamed.withArray("nodes").get(0).get("data")).put("entityId", "e-customers");
 
-        assertNotEquals(fingerprint.of(DiagramType.VISUAL, diagram()), fingerprint.of(DiagramType.VISUAL, renamed));
+        assertNotEquals(of(diagram()), of(renamed));
+    }
+
+    @Test
+    void changesWhenAPickedEntitysColumnsChange() {
+        EntityCatalog synced = TestDiagram.catalog(TestDiagram.table("e-orders", "orders",
+                TestDiagram.column("id", "bigint")));
+
+        assertNotEquals(of(diagram()), fingerprint.of(DiagramType.VISUAL, diagram(), synced));
     }
 
     @Test
@@ -55,7 +70,7 @@ class QueryFingerprintTest {
         ObjectNode b = TestDiagram.MAPPER.createObjectNode().put("sql", "  SELECT 1 ");
         ObjectNode c = TestDiagram.MAPPER.createObjectNode().put("sql", "SELECT 2");
 
-        assertEquals(fingerprint.of(DiagramType.QUERY, a), fingerprint.of(DiagramType.QUERY, b));
-        assertNotEquals(fingerprint.of(DiagramType.QUERY, a), fingerprint.of(DiagramType.QUERY, c));
+        assertEquals(fingerprint.of(DiagramType.QUERY, a, null), fingerprint.of(DiagramType.QUERY, b, null));
+        assertNotEquals(fingerprint.of(DiagramType.QUERY, a, null), fingerprint.of(DiagramType.QUERY, c, null));
     }
 }

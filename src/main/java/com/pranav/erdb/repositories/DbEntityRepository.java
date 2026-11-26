@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,4 +41,6 @@ public interface DbEntityRepository extends JpaRepository<DbEntity, String> {
     Optional<DbEntity> findByIdAndDatabase_Organization_Id(String id, String organizationId);
 
     List<DbEntity> findAllByDatabase_Id(String databaseId);
+
+    List<DbEntity> findAllByIdInAndDatabase_Id(Collection<String> ids, String databaseId);
 }

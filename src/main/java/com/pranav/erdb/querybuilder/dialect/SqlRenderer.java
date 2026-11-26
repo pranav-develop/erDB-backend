@@ -19,9 +19,9 @@ public class SqlRenderer {
         lines.add("SELECT " + query.select().stream()
                 .map(item -> selectItem(item, dialect))
                 .collect(Collectors.joining(", ")));
-        lines.add("FROM " + dialect.quoteIdentifier(query.from().name()));
+        lines.add("FROM " + table(query.from(), dialect));
         for (JoinClause join : query.joins()) {
-            lines.add(dialect.joinKeyword(join.type()) + " " + dialect.quoteIdentifier(join.table().name())
+            lines.add(dialect.joinKeyword(join.type()) + " " + table(join.table(), dialect)
                     + " ON " + column(join.left(), dialect) + " = " + column(join.right(), dialect));
         }
         if (query.where() != null) {
@@ -94,7 +94,19 @@ public class SqlRenderer {
         };
     }
 
+    private String table(TableRef table, SqlDialect dialect) {
+        String name = dialect.quoteIdentifier(table.schema()) + "." + dialect.quoteIdentifier(table.name());
+        return table.alias() == null ? name : name + " AS " + dialect.quoteIdentifier(table.alias());
+    }
+
+    /**
+     * Qualified by the table's alias when it has one; otherwise schema-qualified, so tables of the
+     * same name in two schemas stay distinct
+     */
     private String column(ColumnRef column, SqlDialect dialect) {
-        return dialect.quoteIdentifier(column.table()) + "." + dialect.quoteIdentifier(column.column());
+        String qualifier = column.alias() != null
+                ? dialect.quoteIdentifier(column.alias())
+                : dialect.quoteIdentifier(column.schema()) + "." + dialect.quoteIdentifier(column.table());
+        return qualifier + "." + dialect.quoteIdentifier(column.column());
     }
 }

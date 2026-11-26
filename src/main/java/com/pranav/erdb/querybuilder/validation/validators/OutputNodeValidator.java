@@ -4,6 +4,7 @@ import com.pranav.erdb.querybuilder.graph.DiagramGraph;
 import com.pranav.erdb.querybuilder.graph.GraphNode;
 import com.pranav.erdb.querybuilder.graph.HandleId;
 import com.pranav.erdb.querybuilder.graph.NodeType;
+import com.pranav.erdb.querybuilder.graph.data.ColumnRefData;
 import com.pranav.erdb.querybuilder.graph.data.OutputNodeData;
 import com.pranav.erdb.querybuilder.validation.NodeIssue;
 import com.pranav.erdb.querybuilder.validation.NodeValidator;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Component
 public class OutputNodeValidator implements NodeValidator {
@@ -40,30 +40,34 @@ public class OutputNodeValidator implements NodeValidator {
             issues.add("Row limit must be a whole number above 0");
         }
 
-        Set<String> availableIds = graph.upstreamAttributes(node.id()).stream()
-                .map(GraphNode::id)
-                .collect(Collectors.toSet());
-        if (!availableIds.containsAll(data.columnIds())) {
-            issues.add("A chosen column is no longer available; reselect the columns");
-        }
-        if (!availableIds.containsAll(data.groupByIds())) {
-            issues.add("A group-by column is no longer available; reselect the group-by columns");
-        }
+        List<ColumnRefData> available = context.catalog().upstreamColumns(node.id(), graph);
+        checkColumns(data.columns(), "Columns", available, context, issues);
+        checkColumns(data.groupBy(), "Group by", available, context, issues);
 
         boolean hasAggregates = !graph.sources(node.id(), HandleId.AGGREGATES).isEmpty();
-        boolean isGrouped = hasAggregates || !data.groupByIds().isEmpty();
+        boolean isGrouped = hasAggregates || !data.groupBy().isEmpty();
         if (isGrouped) {
             // Every plain column of a grouped result must be one of the grouped columns
-            data.columnIds().stream()
-                    .filter(id -> !data.groupByIds().contains(id))
-                    .map(graph::node)
-                    .flatMap(java.util.Optional::stream)
-                    .filter(attribute -> attribute.type() == NodeType.ATTRIBUTE)
-                    .forEach(attribute -> issues.add("Add " + context.columnLabel(attribute)
+            data.columns().stream()
+                    .filter(column -> !data.groupBy().contains(column))
+                    .filter(column -> context.columnProblem(column, available).isEmpty())
+                    .forEach(column -> issues.add("Add " + context.columnLabel(column)
                             + " to Group by, or remove it from Columns"));
-        } else if (data.columnIds().isEmpty() && availableIds.isEmpty()) {
-            issues.add("There are no columns to return; add attributes to the entities");
+        } else if (data.columns().isEmpty() && available.isEmpty()
+                && graph.upstreamEntities(node.id()).stream().allMatch(entity -> context.catalog().isPicked(entity, graph))) {
+            // Unpicked entities are reported on their own nodes
+            issues.add("There are no columns to return; choose entities that have columns");
         }
         return issues.toList();
+    }
+
+    private void checkColumns(List<ColumnRefData> columns, String field, List<ColumnRefData> available,
+                              ValidationContext context, ValidationContext.Issues issues) {
+        for (ColumnRefData column : columns) {
+            context.columnProblem(column, available).ifPresent(problem -> issues.add(switch (problem) {
+                case NOT_CHOSEN, NOT_AVAILABLE -> "A column in " + field + " is no longer available; reselect it";
+                case NO_LONGER_EXISTS -> context.columnLabel(column) + " no longer exists; remove it from " + field;
+            }));
+        }
     }
 }

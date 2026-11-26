@@ -8,7 +8,6 @@ import java.util.Optional;
  */
 public enum NodeType {
     ENTITY,
-    ATTRIBUTE,
     RELATIONSHIP,
     JOIN,
     FILTER,
